@@ -1,7 +1,7 @@
 import { renderThermal, snapshot } from './lib/thermal'
-import { useStore } from './store'
+import { useStore, HAS_URL_TEXT } from './store'
 import { READ_WINDOW, STEP_MM, STEPS_PER_SEC } from './lib/config'
-import { startFeed, stopFeed, tear } from './lib/audio'
+import { startFeed, stopFeed, endFeed, tear, FINISH_DUR } from './lib/audio'
 
 // 每帧变化的可变状态。刻意放在 React 之外, 避免 60fps 重渲染。
 export const live = {
@@ -23,6 +23,8 @@ const smoothstep = (a, b, x) => {
 }
 
 let feeding = false   // 走纸电机当前是否在响, 只在一进一出的边界切换
+let startupPrint = HAS_URL_TEXT   // 带 url 参数的那次默认打印, 快到结尾要放 finish
+let finishDone = false            // finish 只放一次
 
 export function syncText(text) {
   const r = renderThermal(text)
@@ -92,8 +94,6 @@ export function advance(dt) {
   const diff = live.target - live.fed
   if (diff > 0.008) {
     // 前进: 量化成步进电机的离散步, 整段时间电机持续嗡鸣
-    if (!feeding) startFeed()
-    feeding = true
     stepping = true
     live.acc += dt * STEPS_PER_SEC
     const step = STEP_MM / 10
@@ -102,6 +102,16 @@ export function advance(dt) {
       live.fed = Math.min(live.target, live.fed + step)
     }
     if (phase === 'idle') st.setPhase('printing')
+
+    // 第一次默认打印(带 url 参数): 剩余时间不够 finish 的长度时掐掉 running 放 finish
+    const remainSec = (live.target - live.fed) / (STEPS_PER_SEC * STEP_MM / 10)
+    if (startupPrint && !finishDone && remainSec <= FINISH_DUR) {
+      finishDone = true
+      endFeed()
+    } else if (!startupPrint || !finishDone) {
+      if (!feeding) startFeed()
+    }
+    if (!finishDone) feeding = true
   } else if (diff < -0.008) {
     // 回退: 平滑收纸, 不出声
     if (feeding) { stopFeed(); feeding = false }
@@ -109,7 +119,10 @@ export function advance(dt) {
   } else {
     if (feeding) { stopFeed(); feeding = false }
     live.fed = live.target
-    if (phase === 'printing') st.setPhase('idle')
+    if (phase === 'printing') {
+      st.setPhase('idle')
+      if (startupPrint) startupPrint = false   // 首次默认打印结束, 之后都正常循环 running
+    }
     if (phase === 'ejecting') {
       st.setPhase('pinning')
       tear()

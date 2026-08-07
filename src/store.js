@@ -3,6 +3,7 @@ import { setMuted } from './lib/audio'
 
 const currentURL = window.location.href
 const searchParams = new URL(currentURL).searchParams
+export const HAS_URL_TEXT = searchParams.has('t') && !!searchParams.get('t').trim()
 export const INITIAL = searchParams.get('t') || '2026.08.06  周四\n\n买牛奶和咖啡豆\n\n2026.08.06  周四\n\n买牛奶和咖啡豆\n\n2026.08.06  周四\n\n买牛奶和咖啡豆\n\n2026.08.06  周四\n\n买牛奶和咖啡豆\n\n2026.08.06  周四\n\n买牛奶和咖啡豆\n\n2026.08.06  周四\n\n买牛奶和咖啡豆\n\n2026.08.06  周四\n\n买牛奶和咖啡豆\n\n2026.08.06  周四\n\n买牛奶和咖啡豆\n\n2026.08.06  周四\n\n买牛奶和咖啡豆\n\n2026.08.06  周四\n\n买牛奶和咖啡豆\n\n2026.08.06  周四\n\n买牛奶和咖啡豆\n\n2026.08.06  周四\n\n买牛奶和咖啡豆\n\n2026.08.06  周四\n\n买牛奶和咖啡豆\n\n'
 
 // 只放离散状态; 每帧变化的动画量在 live.js 里, 不进 React。
