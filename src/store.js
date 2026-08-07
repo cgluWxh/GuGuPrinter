@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { setMuted } from './lib/audio'
 
 const currentURL = window.location.href
 const searchParams = new URL(currentURL).searchParams
@@ -11,10 +12,10 @@ export const useStore = create((set) => ({
   notes: [],            // 已钉上的纸条
   muted: false,
   started: false,       // 开场弹窗点过之后才开始送纸(顺便解锁 audio)
-  start: (muted) => set({ started: true, muted }),
+  start: (muted) => { setMuted(muted); set({ started: true, muted }) },
   setText: (text) => set({ text }),
   setPhase: (phase) => set({ phase }),
   addNote: (n) => set((s) => ({ notes: [...s.notes, n] })),
   clearNotes: () => set({ notes: [] }),
-  toggleMute: () => set((s) => ({ muted: !s.muted })),
+  toggleMute: () => set((s) => { const m = !s.muted; setMuted(m); return { muted: m } }),
 }))

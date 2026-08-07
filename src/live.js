@@ -1,7 +1,7 @@
 import { renderThermal, snapshot } from './lib/thermal'
 import { useStore } from './store'
 import { READ_WINDOW, STEP_MM, STEPS_PER_SEC } from './lib/config'
-import { click, tear } from './lib/audio'
+import { startFeed, stopFeed, tear } from './lib/audio'
 
 // 每帧变化的可变状态。刻意放在 React 之外, 避免 60fps 重渲染。
 export const live = {
@@ -21,6 +21,8 @@ const smoothstep = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
   return t * t * (3 - 2 * t)
 }
+
+let feeding = false   // 走纸电机当前是否在响, 只在一进一出的边界切换
 
 export function syncText(text) {
   const r = renderThermal(text)
@@ -89,25 +91,28 @@ export function advance(dt) {
 
   const diff = live.target - live.fed
   if (diff > 0.008) {
-    // 前进: 量化成步进电机的离散步, 每步一声
+    // 前进: 量化成步进电机的离散步, 整段时间电机持续嗡鸣
+    if (!feeding) startFeed()
+    feeding = true
     stepping = true
     live.acc += dt * STEPS_PER_SEC
     const step = STEP_MM / 10
     while (live.acc >= 1 && live.fed < live.target) {
       live.acc -= 1
       live.fed = Math.min(live.target, live.fed + step)
-      if (!st.muted) click()
     }
     if (phase === 'idle') st.setPhase('printing')
   } else if (diff < -0.008) {
     // 回退: 平滑收纸, 不出声
+    if (feeding) { stopFeed(); feeding = false }
     live.fed += diff * Math.min(1, dt * 9)
   } else {
+    if (feeding) { stopFeed(); feeding = false }
     live.fed = live.target
     if (phase === 'printing') st.setPhase('idle')
     if (phase === 'ejecting') {
       st.setPhase('pinning')
-      if (!st.muted) tear()
+      tear()
     }
   }
   return { stepping, phase }

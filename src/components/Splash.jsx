@@ -19,7 +19,7 @@ export default function Splash() {
       <div className="card">
         <div className="art">🖨️</div>
         <h1>咕咕机</h1>
-        <p>打字就会一行行印出来。<br />开着声音更像那台机器——步进电机的 chi chi 声。</p>
+        <p>打字就会一行行印出来。<br />开着声音更像那台机器——电机带动纸张的嗡嗡声。</p>
         <div className="btns">
           <button onClick={() => go(false)}>开机（带声音）</button>
           <button className="ghost" onClick={() => go(true)}>静音开机</button>
