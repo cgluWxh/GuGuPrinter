@@ -1,0 +1,5 @@
+.DS_Store
+ai.sh
+node_modules
+.npmcache
+dist
