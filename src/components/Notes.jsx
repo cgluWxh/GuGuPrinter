@@ -1,5 +1,6 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
+import { Html } from '@react-three/drei'
 import * as THREE from 'three'
 import { PAPER_W } from '../lib/config'
 import { gradientMap } from '../lib/toon'
@@ -27,6 +28,84 @@ function makeGeo(len, paperLen) {
   return g
 }
 
+function shareURL(text) {
+  const url = new URL(window.location.href)
+  url.search = ''
+  url.hash = ''
+  url.searchParams.set('t', text)
+  return url.toString()
+}
+
+async function copyText(text) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text)
+    return
+  }
+  const input = document.createElement('textarea')
+  input.value = text
+  input.style.position = 'fixed'
+  input.style.opacity = '0'
+  document.body.appendChild(input)
+  input.select()
+  document.execCommand('copy')
+  input.remove()
+}
+
+function TackMenu({ note }) {
+  const [open, setOpen] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const root = useRef()
+  const removeNote = useStore((s) => s.removeNote)
+
+  useEffect(() => {
+    if (!open) return undefined
+    const close = (event) => {
+      if (!root.current?.contains(event.target)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', close)
+    return () => document.removeEventListener('pointerdown', close)
+  }, [open])
+
+  const copyLink = async () => {
+    try {
+      await copyText(shareURL(note.text))
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1200)
+    } catch {
+      setCopied(false)
+    }
+  }
+
+  return (
+    <Html center position={[0, note.len - 0.55, 0.95]} zIndexRange={[100, 20]}>
+      <div
+        ref={root}
+        className="tack-menu-root"
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {open && (
+          <div className="tack-menu" role="menu" aria-label="纸条操作">
+            <button type="button" role="menuitem" onClick={() => removeNote(note.id)}>
+              <span aria-hidden="true">🗑️</span>删除
+            </button>
+            <button type="button" role="menuitem" onClick={copyLink}>
+              <span aria-hidden="true">🔗</span>{copied ? '已复制' : '复制链接'}
+            </button>
+          </div>
+        )}
+        <button
+          type="button"
+          className="tack-hit-area"
+          aria-label={open ? '关闭纸条菜单' : '打开纸条菜单'}
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+        />
+      </div>
+    </Html>
+  )
+}
+
 function Note({ note, anchor }) {
   const geo = useMemo(() => makeGeo(note.len, note.paperLen), [note])
   const grad = useMemo(() => gradientMap(0.82, 3), [])
@@ -46,6 +125,7 @@ function Note({ note, anchor }) {
           <meshStandardMaterial color="#8a8f96" />
         </mesh>
       </group>
+      <TackMenu note={note} />
     </group>
   )
 }

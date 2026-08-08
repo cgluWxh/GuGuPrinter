@@ -1,5 +1,5 @@
 import { measureCaret, renderThermal, snapshot } from './lib/thermal'
-import { useStore } from './store'
+import { newPaperText, useStore } from './store'
 import { PAPER_W, PX_PER_CM, READ_WINDOW, STEP_MM, STEPS_PER_SEC } from './lib/config'
 import { startFeed, stopFeed, endFeed, tear, FINISH_DUR } from './lib/audio'
 
@@ -21,6 +21,7 @@ export const live = {
   caretRevealAt: Infinity, // 首轮打印完成后再晚一拍显示光标
   inputFocused: false, // DOM 输入宿主的真实焦点状态，决定纸面光标是否可见
   pendingId: null, // 本次撕纸从占位到正式纸条共用同一 id，避免倾角跳变
+  needsPaperHead: false, // 仅贴纸完成后置位，回打印模式时消费一次
   scene: {
     printerPos: [-13, -8.5, 6],
     slotWorld: [-13, -5, 8.5],
@@ -74,6 +75,16 @@ export function follow() {
   live.target = Math.min(live.paperLen, live.contentLen)
 }
 
+/** 点击打印机回到打印模式的当下，才创建并打印新纸头。 */
+export function printPaperHead() {
+  if (!live.needsPaperHead) return
+  live.needsPaperHead = false
+  const text = newPaperText()
+  useStore.getState().setText(text)
+  live.follow = true
+  syncText(text)
+}
+
 /** 点击纸条 / 按钮: 先把整张吐完, 再撕下拉平钉上 */
 export function pin() {
   const s = useStore.getState()
@@ -99,10 +110,17 @@ function commit() {
   live.pinStageT = 0
   live.follow = true
   live.pendingId = null
-  // 直接同步到空白状态并让 fed 追平 target: 撕完立刻只留一小截白纸头,
-  // 不要在撕纸声后面再跟一段"吐白纸"的步进声。
+  // 撕完只保留空白纸头；回到打印模式时才现场创建日期时间内容。
   syncText('')
   live.fed = live.target
+  live.needsPaperHead = true
+}
+
+function clearURLParams() {
+  const url = new URL(window.location.href)
+  if (!url.search) return
+  url.search = ''
+  window.history.replaceState(window.history.state, '', url)
 }
 
 function beginShift(st) {
@@ -193,6 +211,7 @@ export function advance(dt) {
       }
     }
     if (phase === 'ejecting') {
+      clearURLParams()
       beginPinning(st)
       tear()
     }

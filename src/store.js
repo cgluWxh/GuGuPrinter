@@ -2,11 +2,17 @@ import { create } from 'zustand'
 import { setMuted } from './lib/audio'
 import { renderThermal, snapshot } from './lib/thermal'
 
-const currentURL = window.location.href
-const searchParams = new URL(currentURL).searchParams
+const searchParams = new URL(window.location.href).searchParams
 export const HAS_URL_TEXT = searchParams.has('t') && !!searchParams.get('t').trim()
 const STORAGE_KEY = 'gyh-printer:papers:v1'
-const DEFAULT_TEXT = '2026.08.06  周四\n\n买牛奶和咖啡豆\n\n2026.08.06  周四\n\n买牛奶和咖啡豆\n\n2026.08.06  周四\n\n买牛奶和咖啡豆\n\n2026.08.06  周四\n\n买牛奶和咖啡豆\n\n2026.08.06  周四\n\n买牛奶和咖啡豆\n\n2026.08.06  周四\n\n买牛奶和咖啡豆\n\n2026.08.06  周四\n\n买牛奶和咖啡豆'
+const TUTORIAL_PLACEHOLDER = 'Placeholder'
+
+export function newPaperText(date = new Date()) {
+  const time = [date.getHours(), date.getMinutes(), date.getSeconds()]
+    .map((value) => String(value).padStart(2, '0'))
+    .join(':')
+  return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日\n${time}\n\n`
+}
 
 function readSaved() {
   try {
@@ -18,8 +24,6 @@ function readSaved() {
 }
 
 const saved = readSaved()
-export const INITIAL = searchParams.get('t')
-  || (typeof saved?.draft === 'string' ? saved.draft : DEFAULT_TEXT)
 
 function restoreNotes(items) {
   if (!Array.isArray(items)) return []
@@ -37,6 +41,9 @@ function restoreNotes(items) {
 }
 
 const restoredNotes = restoreNotes(saved?.notes)
+export const INITIAL = HAS_URL_TEXT
+  ? searchParams.get('t')
+  : (restoredNotes.length ? newPaperText() : TUTORIAL_PLACEHOLDER)
 
 function persist(draft, notes) {
   try {
@@ -74,5 +81,10 @@ export const useStore = create((set) => ({
     const notes = [...s.notes, n]
     persist('', notes)
     return { notes, text: '', phase: 'idle', pinStage: null }
+  }),
+  removeNote: (id) => set((s) => {
+    const notes = s.notes.filter((note) => note.id !== id)
+    persist(s.text, notes)
+    return { notes }
   }),
 }))

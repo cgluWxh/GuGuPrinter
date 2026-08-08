@@ -4,7 +4,7 @@ import { useFrame } from '@react-three/fiber'
 import { gradientMap } from '../lib/toon'
 import { PRINTER_SIZE, SLOT_OFFSET } from '../lib/config'
 import { useStore } from '../store'
-import { live } from '../live'
+import { live, printPaperHead } from '../live'
 
 const BODY = '#7fd4c1'
 const LID = '#5fc0ad'
@@ -45,6 +45,7 @@ export default function Printer() {
           || state.phase === 'pinning') return
         e.stopPropagation()
         setViewMode('print')
+        printPaperHead()
       }}
     >
       {/* 描边: 放大一圈的背面壳 */}
