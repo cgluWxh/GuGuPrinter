@@ -5,10 +5,11 @@ let ac = null
 let muted = false
 let buffers = null        // { running, finish } 解码好的 AudioBuffer
 let loading = null        // 正在进行的解码 promise
-let feedVol = 5           // 录音本身很轻(peak~0.013), 需要补增益
+let feedVol = 1.5           // 录音本身很轻(peak~0.013), 需要补增益
 let finishVol = 5
 let feedGain = null       // 非空 = 电机在响
 let feedSrcs = []
+let feedToken = 0         // startFeed 是异步的; 停纸时会 +1, 让等待解码的 startFeed 作废
 let finishGain = null     // 非空 = finish 正在播
 
 /** finish.mp3 的有效时长 (分析: 文件 624ms, 20-610ms 有声)。到打印结束前这么早就要切换。 */
@@ -64,7 +65,9 @@ export async function startFeed(vol = feedVol) {
     if (a.state === 'suspended') a.resume()
     if (feedGain) return          // 已经在响, 别叠第二层
     feedVol = vol
+    const token = ++feedToken
     const { running } = await loadBuffers()
+    if (token !== feedToken) return   // 等待期间被 stopFeed/endFeed 掐掉了, 别出声
     const a2 = ensure()
     const t0 = a2.currentTime
 
@@ -84,6 +87,7 @@ export async function startFeed(vol = feedVol) {
 
 /** 停走纸: 快速淡出, 再拆掉整条链路 */
 export function stopFeed() {
+  feedToken++
   const g = feedGain
   if (!g) return
   const a = ensure()
@@ -101,6 +105,7 @@ export function stopFeed() {
 /** 打印即将完成: 掐掉 running, 播一次 finish.mp3 */
 export async function endFeed(vol = finishVol) {
   try {
+    feedToken++   // 掐掉 running 的同时, 作废还没开始的 startFeed
     const a = ensure()
     if (a.state === 'suspended') a.resume()
     finishVol = vol
