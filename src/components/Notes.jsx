@@ -28,20 +28,10 @@ function makeGeo(len, paperLen) {
 }
 
 function Note({ note, anchor }) {
-  const ref = useRef()
   const geo = useMemo(() => makeGeo(note.len, note.paperLen), [note])
   const grad = useMemo(() => gradientMap(0.82, 3), [])
-  useFrame((_, dt) => {
-    const p = ref.current
-    if (!p) return
-    const k = 1 - Math.exp(-Math.min(dt, 0.05) * 9)
-    p.position.x = THREE.MathUtils.lerp(p.position.x, anchor.pos[0], k)
-    p.position.y = THREE.MathUtils.lerp(p.position.y, anchor.pos[1], k)
-    p.position.z = anchor.pos[2]
-    p.rotation.z = THREE.MathUtils.lerp(p.rotation.z, anchor.tilt, k)
-  })
   return (
-    <group ref={ref} position={anchor.pos} rotation={[0, 0, anchor.tilt]}>
+    <group position={anchor.pos} rotation={[0, 0, anchor.tilt]}>
       <mesh geometry={geo} castShadow receiveShadow>
         <meshToonMaterial map={note.tex} gradientMap={grad} side={THREE.DoubleSide} />
       </mesh>
@@ -63,18 +53,20 @@ function Note({ note, anchor }) {
 export default function Notes() {
   const notes = useStore((s) => s.notes)
   const phase = useStore((s) => s.phase)
+  const pinStage = useStore((s) => s.pinStage)
   const sceneSize = useStore((s) => s.sceneSize)
   const group = useRef()
   const width = boardWidthForScene(sceneSize.width)
   const visualNotes = useMemo(() => [...notes].reverse(), [notes])
-  const layoutNotesInput = phase === 'pinning'
+  const hasReservedSpace = phase === 'pinning' && pinStage !== 'scrolling'
+  const layoutNotesInput = hasReservedSpace
     ? [{ id: live.pendingId, len: live.contentLen }, ...visualNotes]
     : visualNotes
   const layout = useMemo(
     () => layoutNotes(layoutNotesInput, width, sceneSize.height - 1.3),
     [layoutNotesInput, width, sceneSize.height],
   )
-  const anchorOffset = phase === 'pinning' ? 1 : 0
+  const anchorOffset = hasReservedSpace ? 1 : 0
   useFrame(() => group.current?.position.set(...live.scene.boardOrigin))
   return (
     <group ref={group}>

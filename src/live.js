@@ -13,8 +13,9 @@ export const live = {
   tex: null,
   follow: true,    // 跟随最新一行; 手动滚动后关闭
   acc: 0,          // 步进累加器
-  pinT: 0,         // 钉上动画总进度
-  moveT: 0,        // 其中「飞向板子」那一拍的进度, 刻意落后于绷直
+  moveT: 0,        // 最后一拍「飞向板子」的进度
+  pinStageT: 0,    // 当前钉纸子阶段的进度（秒）
+  pinScrollFrom: 0, // 撕断时钉板原本的滚动位置（px）
   curve: null,     // Strip 本帧算好的中心线, 给 DOM 输入光标复用
   caret: { x: 0, s: 0 }, // 输入光标: 横向位置、距纸张顶部的弧长 (cm)
   caretRevealAt: Infinity, // 首轮打印完成后再晚一拍显示光标
@@ -32,6 +33,11 @@ const smoothstep = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
   return t * t * (3 - 2 * t)
 }
+
+const PIN_SCROLL_DUR = 0.5
+const PIN_STRAIGHTEN_DUR = 0.45
+const PIN_VIEW_DUR = 0.45
+const PIN_FLY_DUR = 0.55
 
 let feeding = false   // 走纸电机当前是否在响, 只在一进一出的边界切换
 let startupPrint = true           // 页面启动后的第一次打印, 快到结尾要放 finish
@@ -89,14 +95,31 @@ function commit() {
     paperLen: live.paperLen,
   })
   live.straighten = 0
-  live.pinT = 0
   live.moveT = 0
+  live.pinStageT = 0
   live.follow = true
   live.pendingId = null
   // 直接同步到空白状态并让 fed 追平 target: 撕完立刻只留一小截白纸头,
   // 不要在撕纸声后面再跟一段"吐白纸"的步进声。
   syncText('')
   live.fed = live.target
+}
+
+function beginShift(st) {
+  live.pinStageT = 0
+  st.setBoardScroll(0)
+  st.setViewMode('board')
+  st.setPinStage('shifting')
+}
+
+function beginPinning(st) {
+  live.pinStageT = 0
+  live.pinScrollFrom = st.boardScroll
+  live.straighten = 0
+  live.moveT = 0
+  st.setPhase('pinning')
+  // 即使钉板已经在顶部也要经过这个阶段，因为纸条仍需完成展平。
+  st.setPinStage('scrolling')
 }
 
 /** 每帧推进。返回本帧是否在送纸, 供机身抖动用。 */
@@ -107,14 +130,30 @@ export function advance(dt) {
   if (!st.started) return { stepping, phase }   // 开机前一动不动
 
   if (phase === 'pinning') {
-    live.pinT = Math.min(1, live.pinT + dt / 0.8)
-    // 分两拍, 顺序不能反: 先在出纸口原地绷直, 再飞向板子。
-    // 折弯还在的时候纸最远能朝后伸 2*FOLD_R, 正好够到板面 —— 所以那一段里
-    // 绝不能同时让整组往板子挪, 不然纸尖会插进软木板被裁掉。
-    // 这个先后顺序也正是手上的动作: 先拽直, 再按上去。
-    live.straighten = smoothstep(0, 0.5, live.pinT)
-    live.moveT = smoothstep(0.45, 1, live.pinT)
-    if (live.pinT >= 1) commit()
+    live.pinStageT += dt
+    if (st.pinStage === 'scrolling') {
+      // 撕断后同时展平纸条、让钉板回到顶部；二者都完成前不切 view mode。
+      const scrollT = smoothstep(0, PIN_SCROLL_DUR, live.pinStageT)
+      const straightenT = smoothstep(0, PIN_STRAIGHTEN_DUR, live.pinStageT)
+      st.setBoardScroll(live.pinScrollFrom * (1 - scrollT))
+      live.straighten = straightenT
+      const scrollDone = live.pinScrollFrom <= 0.5 || live.pinStageT >= PIN_SCROLL_DUR
+      const straightenDone = live.pinStageT >= PIN_STRAIGHTEN_DUR
+      if (scrollDone && straightenDone) beginShift(st)
+    } else if (st.pinStage === 'shifting') {
+      // 腾位现在是瞬时的；这一拍只留给钉板和打印机完成模式切换。
+      live.straighten = 1
+      const t = Math.min(1, live.pinStageT / PIN_VIEW_DUR)
+      if (t >= 1) {
+        live.pinStageT = 0
+        st.setPinStage('flying')
+      }
+    } else if (st.pinStage === 'flying') {
+      // 空位已经腾好，最后才把纸条贴上去。
+      live.straighten = 1
+      live.moveT = smoothstep(0, PIN_FLY_DUR, live.pinStageT)
+      if (live.pinStageT >= PIN_FLY_DUR) commit()
+    }
     return { stepping, phase }
   }
 
@@ -154,7 +193,7 @@ export function advance(dt) {
       }
     }
     if (phase === 'ejecting') {
-      st.setPhase('pinning')
+      beginPinning(st)
       tear()
     }
   }

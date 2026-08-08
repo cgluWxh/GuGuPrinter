@@ -10,6 +10,7 @@ export default function BoardScroller() {
   const ref = useRef()
   const notes = useStore((s) => s.notes)
   const phase = useStore((s) => s.phase)
+  const pinStage = useStore((s) => s.pinStage)
   const viewMode = useStore((s) => s.viewMode)
   const sceneSize = useStore((s) => s.sceneSize)
   const boardScroll = useStore((s) => s.boardScroll)
@@ -17,11 +18,11 @@ export default function BoardScroller() {
   const boardWidth = boardWidthForScene(sceneSize.width)
   const layout = useMemo(() => {
     const visualNotes = [...notes].reverse()
-    if (phase === 'pinning') {
+    if (phase === 'pinning' && pinStage !== 'scrolling') {
       visualNotes.unshift({ id: live.pendingId, len: live.contentLen })
     }
     return layoutNotes(visualNotes, boardWidth, sceneSize.height - 1.3)
-  }, [notes, phase, boardWidth, sceneSize.height])
+  }, [notes, phase, pinStage, boardWidth, sceneSize.height])
   const contentHeight = Math.max(
     sceneSize.pixelHeight,
     layout.height / sceneSize.height * sceneSize.pixelHeight + 24,

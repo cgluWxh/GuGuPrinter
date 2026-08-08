@@ -10,16 +10,17 @@ export default function Board() {
   const group = useRef()
   const notes = useStore((s) => s.notes)
   const phase = useStore((s) => s.phase)
+  const pinStage = useStore((s) => s.pinStage)
   const sceneSize = useStore((s) => s.sceneSize)
   const setViewMode = useStore((s) => s.setViewMode)
   const width = boardWidthForScene(sceneSize.width)
   const layout = useMemo(() => {
     const visualNotes = [...notes].reverse()
-    if (phase === 'pinning') {
+    if (phase === 'pinning' && pinStage !== 'scrolling') {
       visualNotes.unshift({ id: live.pendingId, len: live.contentLen })
     }
     return layoutNotes(visualNotes, width, sceneSize.height - 1.3)
-  }, [notes, phase, width, sceneSize.height])
+  }, [notes, phase, pinStage, width, sceneSize.height])
   const height = layout.height
   const grad = useMemo(() => gradientMap(0.6, 4), [])
   const frame = '#3a4a52'

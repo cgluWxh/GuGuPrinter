@@ -53,6 +53,7 @@ function persist(draft, notes) {
 export const useStore = create((set) => ({
   text: INITIAL,
   phase: 'idle',        // idle | printing | ejecting | pinning
+  pinStage: null,       // scrolling | shifting | flying
   notes: restoredNotes, // 已钉上的纸条（纹理由持久化文字重新生成）
   viewMode: 'print',    // print | board
   boardScroll: 0,       // 原生滚动层的 scrollTop(px)
@@ -65,14 +66,13 @@ export const useStore = create((set) => ({
     return { text }
   }),
   setPhase: (phase) => set({ phase }),
-  setViewMode: (viewMode) => set(viewMode === 'print'
-    ? { viewMode, boardScroll: 0 }
-    : { viewMode }),
+  setPinStage: (pinStage) => set({ pinStage }),
+  setViewMode: (viewMode) => set({ viewMode }),
   setBoardScroll: (boardScroll) => set({ boardScroll }),
   setSceneSize: (sceneSize) => set({ sceneSize }),
   commitNote: (n) => set((s) => {
     const notes = [...s.notes, n]
     persist('', notes)
-    return { notes, text: '', phase: 'idle' }
+    return { notes, text: '', phase: 'idle', pinStage: null }
   }),
 }))

@@ -75,7 +75,7 @@ export default function Strip() {
         live.scene.boardOrigin[1] + a.pos[1],
         live.scene.boardOrigin[2] + a.pos[2],
       ]
-      // 用 moveT 而不是 pinT: 位移刻意落后于绷直, 详见 live.js 里的说明
+      // 只有最后的 flying 阶段才位移；滚动和腾位期间纸仍跟着出纸口。
       const t = live.moveT
       grp.current.position.set(
         THREE.MathUtils.lerp(live.scene.slotWorld[0], target[0], t),
