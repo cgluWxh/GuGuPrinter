@@ -17,7 +17,7 @@ import * as THREE from 'three'
  * 宽屏富余在左右, 方屏富余在上下。数值由 lib/config 里那组常量给定(用 fit 脚本解出来的)。
  */
 function Rig() {
-  const { camera, size, pointer } = useThree()
+  const { camera, size } = useThree()
   const setSceneSize = useStore((s) => s.setSceneSize)
   const lastSize = useRef('')
   useFrame(() => {
@@ -25,8 +25,8 @@ function Rig() {
     const tan = Math.tan(((camera.fov * Math.PI) / 180) / 2)
     const dist = Math.max(FRAME_W / 2 / (tan * aspect), FRAME_H / 2 / tan)
     camera.position.set(
-      LOOK_AT[0] + pointer.x * 1.0,     // 轻微视差, 不破坏正视
-      LOOK_AT[1] + pointer.y * 0.6,
+      LOOK_AT[0],
+      LOOK_AT[1],
       LOOK_AT[2] + dist,
     )
     camera.lookAt(LOOK_AT[0], LOOK_AT[1], LOOK_AT[2])

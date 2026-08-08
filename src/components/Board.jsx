@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useRef } from 'react'
-import { corkTexture, gradientMap } from '../lib/toon'
+import { gradientMap } from '../lib/toon'
 import { boardWidthForScene, layoutNotes } from '../lib/layout'
 import { live } from '../live'
 import { useStore } from '../store'
@@ -17,9 +17,10 @@ export default function Board() {
     [notes, width, sceneSize.height],
   )
   const height = layout.height
-  const cork = useMemo(() => corkTexture(), [])
   const grad = useMemo(() => gradientMap(0.6, 4), [])
-  const frame = '#a9743f'
+  const frame = '#3a4a52'
+  const background = '#E8E3DB'
+
   const bars = [
     [0, 0, width + 2.4, 1.15],
     [0, -height, width + 2.4, 1.15],
@@ -40,7 +41,7 @@ export default function Board() {
     >
       <mesh position={[0, -height / 2, 0]} receiveShadow>
         <planeGeometry args={[width, height]} />
-        <meshToonMaterial map={cork} gradientMap={grad} />
+        <meshToonMaterial color={background} gradientMap={grad} />
       </mesh>
       {bars.map(([x, y, w, h], i) => (
         <mesh key={i} position={[x, y, 0.35]} castShadow receiveShadow>
