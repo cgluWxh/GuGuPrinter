@@ -1,9 +1,11 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { PAPER_W } from '../lib/config'
 import { gradientMap } from '../lib/toon'
-import { noteAnchor } from '../lib/layout'
+import { boardWidthForScene, layoutNotes } from '../lib/layout'
 import { useStore } from '../store'
+import { live } from '../live'
 
 /** 钉上的纸条: 烘焙成静态四边形, 带一点鼓起和底边翘角, 不再参与任何模拟 */
 function makeGeo(len, paperLen) {
@@ -25,29 +27,49 @@ function makeGeo(len, paperLen) {
   return g
 }
 
-function Note({ note, index }) {
+function Note({ note, anchor }) {
+  const ref = useRef()
   const geo = useMemo(() => makeGeo(note.len, note.paperLen), [note])
   const grad = useMemo(() => gradientMap(0.82, 3), [])
-  const a = noteAnchor(index, note.len)
+  useFrame((_, dt) => {
+    const p = ref.current
+    if (!p) return
+    const k = 1 - Math.exp(-Math.min(dt, 0.05) * 9)
+    p.position.x = THREE.MathUtils.lerp(p.position.x, anchor.pos[0], k)
+    p.position.y = THREE.MathUtils.lerp(p.position.y, anchor.pos[1], k)
+    p.position.z = anchor.pos[2]
+    p.rotation.z = THREE.MathUtils.lerp(p.rotation.z, anchor.tilt, k)
+  })
   return (
-    <group position={a.pos} rotation={[0, 0, a.tilt]}>
+    <group ref={ref} position={anchor.pos} rotation={[0, 0, anchor.tilt]}>
       <mesh geometry={geo} castShadow receiveShadow>
         <meshToonMaterial map={note.tex} gradientMap={grad} side={THREE.DoubleSide} />
       </mesh>
-      {/* 图钉钉在顶边 (原点在底边, 所以顶边 y = len) */}
-      <mesh position={[0, note.len - 0.55, 0.62]}>
-        <sphereGeometry args={[0.42, 16, 16]} />
-        <meshStandardMaterial color="#ef6f6c" roughness={0.35} />
-      </mesh>
-      <mesh position={[0, note.len - 0.55, 0.25]} rotation={[Math.PI / 2, 0, 0]}>
-        <cylinderGeometry args={[0.1, 0.1, 0.7, 8]} />
-        <meshStandardMaterial color="#8a8f96" />
-      </mesh>
+      {/* 图钉钉在顶边；整组缩至原来的 0.8，钉点位置保持不变。 */}
+      <group position={[0, note.len - 0.55, 0]} scale={0.8}>
+        <mesh position={[0, 0, 0.62]}>
+          <sphereGeometry args={[0.42, 16, 16]} />
+          <meshStandardMaterial color="#ef6f6c" roughness={0.35} />
+        </mesh>
+        <mesh position={[0, 0, 0.25]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.1, 0.1, 0.7, 8]} />
+          <meshStandardMaterial color="#8a8f96" />
+        </mesh>
+      </group>
     </group>
   )
 }
 
 export default function Notes() {
   const notes = useStore((s) => s.notes)
-  return notes.map((n, i) => <Note key={n.id} note={n} index={i} />)
+  const sceneSize = useStore((s) => s.sceneSize)
+  const group = useRef()
+  const width = boardWidthForScene(sceneSize.width)
+  const layout = useMemo(() => layoutNotes(notes, width, sceneSize.height - 1.3), [notes, width, sceneSize.height])
+  useFrame(() => group.current?.position.set(...live.scene.boardOrigin))
+  return (
+    <group ref={group}>
+      {notes.map((n, i) => <Note key={n.id} note={n} anchor={layout.anchors[i]} />)}
+    </group>
+  )
 }

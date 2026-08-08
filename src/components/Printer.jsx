@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react'
 import { RoundedBox } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { gradientMap } from '../lib/toon'
-import { PRINTER_POS, PRINTER_SIZE, SLOT_OFFSET } from '../lib/config'
+import { PRINTER_SIZE, SLOT_OFFSET } from '../lib/config'
 import { useStore } from '../store'
 import { live } from '../live'
 
@@ -16,14 +16,16 @@ export default function Printer() {
   const ref = useRef()
   const led = useRef()
   const printing = useStore((s) => s.phase)
+  const setViewMode = useStore((s) => s.setViewMode)
 
   useFrame((_, dt) => {
     const t = performance.now() * 0.001
     // 步进时机身轻微抖动 —— 手感的一半来自这里
     const on = printing === 'printing' || printing === 'ejecting'
     const amp = on ? 0.045 : 0
-    ref.current.position.x = PRINTER_POS[0] + Math.sin(t * 74) * amp
-    ref.current.position.y = PRINTER_POS[1] + Math.sin(t * 61) * amp * 0.7
+    ref.current.position.x = live.scene.printerPos[0] + Math.sin(t * 74) * amp
+    ref.current.position.y = live.scene.printerPos[1] + Math.sin(t * 61) * amp * 0.7
+    ref.current.position.z = live.scene.printerPos[2]
     if (led.current) {
       led.current.material.emissiveIntensity = on
         ? 1.6 + Math.sin(t * 12) * 0.9
@@ -33,7 +35,15 @@ export default function Printer() {
 
   const [w, h, d] = PRINTER_SIZE
   return (
-    <group ref={ref} position={PRINTER_POS}>
+    <group
+      ref={ref}
+      position={live.scene.printerPos}
+      onClick={(e) => {
+        if (useStore.getState().viewMode !== 'board') return
+        e.stopPropagation()
+        setViewMode('print')
+      }}
+    >
       {/* 描边: 放大一圈的背面壳 */}
       <RoundedBox args={[w, h, d]} radius={0.9} smoothness={4} scale={1.035}>
         <meshBasicMaterial color={EDGE} side={1} />

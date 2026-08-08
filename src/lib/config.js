@@ -9,8 +9,8 @@ export const CANVAS_W = PRINT_PX + MARGIN_PX * 2               // 456
 
 export const LINE_PX = 40         // 行高
 export const FONT_PX = 34
-export const PAD_TOP_PX = 28
-export const PAD_BOT_PX = 34
+export const PAD_TOP_PX = 52       // 多留 0.3cm，避免墙上图钉遮住首行文字
+export const PAD_BOT_PX = 42       // 比原稿多露出 0.1cm（8px）纸尾
 export const DASH_PX = 22         // 顶部锯齿撕口留白
 
 // 卷曲形状: 直着出来一段(阅读窗口) -> 朝后盘卷, 不设转角上限, 纸越长卷得越多。
@@ -30,8 +30,8 @@ export const DS = 0.20            // 中心线采样步长 (cm)。卷得紧了�
 export const STEP_MM = .5        // 步进电机每步送纸量 (mm, 视觉夸张过)
 export const STEPS_PER_SEC = 26
 
-// 打印机在世界空间的位置 / 出纸口相对打印机中心的偏移
-// 打印机坐在画面左下, 纸从机身顶部向上吐。向上送纸时前缘在顶端,
+// 打印机基准位置 / 出纸口相对打印机中心的偏移。实际位置由双模式场景控制器更新。
+// 纸从机身顶部向上吐。向上送纸时前缘在顶端,
 // 印出来的字方向就是正的 —— 真机咕咕机也是从上边出纸。
 export const PRINTER_POS = [-13, -8.5, 6.0]
 export const PRINTER_SIZE = [12, 7, 9.5]

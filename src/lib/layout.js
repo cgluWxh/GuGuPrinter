@@ -1,24 +1,57 @@
-// 钉在板子上的纸条排布。
-// 纸条几何是从原点「向上」长的(和出纸方向一致), 所以锚点 = 纸条底边中心。
-// 但视觉上希望所有纸条顶边齐平, 于是底边位置要按长度反推。
-const COLS = [-2, 4.5, 11]
-const TOP_Y = 8.5
+import { PAPER_W } from './config'
+
+export const BOARD_GAP = 0.9
+export const BOARD_PAD_X = 1.15
+export const BOARD_PAD_TOP = 1.65
+export const BOARD_PAD_BOTTOM = 1.3
+export const BOARD_VIEW_RATIO = 0.9
+export const PRINTER_VIEW_RATIO = 1 - BOARD_VIEW_RATIO
+
+export function boardWidthForScene(sceneWidth) {
+  const edgePad = Math.max(0.65, Math.min(1.15, sceneWidth * 0.025))
+  return Math.max(8, sceneWidth * BOARD_VIEW_RATIO - edgePad * 2)
+}
 
 const hash = (i) => {
   const v = Math.sin(i * 12.9898) * 43758.5453
   return v - Math.floor(v)
 }
 
-export function noteAnchor(i, len) {
-  const col = i % COLS.length
-  const row = Math.floor(i / COLS.length)
-  const r = hash(i)
+/**
+ * 响应式顺序瀑布流。纸条依次进入当前最短列；同高时自然优先左列。
+ * 坐标相对钉板的「顶部中心」，Y 向上，因此文档向下是负数。
+ */
+export function layoutNotes(notes, boardWidth, minHeight = 0) {
+  const innerWidth = Math.max(PAPER_W, boardWidth - BOARD_PAD_X * 2)
+  const columns = Math.max(1, Math.floor((innerWidth + BOARD_GAP) / (PAPER_W + BOARD_GAP)))
+  const usedWidth = columns * PAPER_W + (columns - 1) * BOARD_GAP
+  const left = -usedWidth / 2 + PAPER_W / 2
+  const heights = Array(columns).fill(0)
+  const anchors = notes.map((note, i) => {
+    let column = 0
+    for (let c = 1; c < columns; c++) {
+      if (heights[c] < heights[column] - 0.0001) column = c
+    }
+    const r = hash(i)
+    const top = BOARD_PAD_TOP + heights[column]
+    const anchor = {
+      pos: [
+        left + column * (PAPER_W + BOARD_GAP) + (r - 0.5) * 0.18,
+        -top - note.len,
+        0.48 + (i % 7) * 0.012,
+      ],
+      tilt: (r - 0.5) * 0.075,
+      column,
+    }
+    heights[column] += note.len + BOARD_GAP
+    return anchor
+  })
+  const contentHeight = BOARD_PAD_TOP
+    + Math.max(0, ...heights.map((h) => Math.max(0, h - BOARD_GAP)))
+    + BOARD_PAD_BOTTOM
   return {
-    pos: [
-      COLS[col] + (r - 0.5) * 0.8 + row * 0.9,
-      TOP_Y - row * 0.7 - len,
-      0.4 + row * 0.06,
-    ],
-    tilt: (r - 0.5) * 0.11,   // 轻微歪斜, 手贴的感觉
+    anchors,
+    columns,
+    height: Math.max(minHeight, contentHeight),
   }
 }

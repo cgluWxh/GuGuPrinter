@@ -31,20 +31,87 @@ function ensure(h) {
   return { canvas, ctx, tex }
 }
 
-/** 贪心按像素宽换行, 中英文混排通用 */
+/**
+ * 贪心按像素宽换行, 中英文混排通用。
+ * 同时保留每行对应的 UTF-16 区间, 让 DOM selectionEnd 能准确映射回纸面。
+ */
 function wrap(ctx, text) {
   ctx.font = FONT
   const lines = []
+  let paraStart = 0
   for (const para of text.split('\n')) {
-    if (!para) { lines.push(''); continue }
-    let cur = ''
-    for (const ch of para) {
-      if (ctx.measureText(cur + ch).width > PRINT_PX) { lines.push(cur); cur = ch }
-      else cur += ch
+    if (!para) {
+      lines.push({ text: '', start: paraStart, end: paraStart })
+      paraStart += 1
+      continue
     }
-    lines.push(cur)
+    let cur = ''
+    let curStart = paraStart
+    let offset = paraStart
+    for (const ch of para) {
+      if (ctx.measureText(cur + ch).width > PRINT_PX) {
+        lines.push({ text: cur, start: curStart, end: offset })
+        cur = ch
+        curStart = offset
+      } else cur += ch
+      offset += ch.length
+    }
+    lines.push({ text: cur, start: curStart, end: offset })
+    paraStart = offset + 1
   }
   return lines
+}
+
+function layout(text, caretIndex = text.length) {
+  const probe = (canvas ? ctx : document.createElement('canvas').getContext('2d'))
+  const lines = wrap(probe, text)
+  const caret = Math.max(0, Math.min(text.length, caretIndex))
+  // 行边界同时属于前后两行时取后者, 与自动换行后的插入位置一致。
+  let lineIndex = 0
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].start <= caret && caret <= lines[i].end) lineIndex = i
+  }
+  const line = lines[lineIndex]
+  probe.font = FONT
+  const inLine = text.slice(line.start, Math.min(caret, line.end))
+  const xPx = MARGIN_PX + probe.measureText(inLine).width
+  // 靠近字形底部放置候选窗, 避免覆盖正在输入的这一行。
+  const yPx = PAD_TOP_PX + DASH_PX + lineIndex * LINE_PX + LINE_PX * 0.9
+  return { lines, caret: { xPx, yPx, lineIndex } }
+}
+
+/** 只更新输入光标坐标时无需重画和抖动整张热敏贴图。 */
+export function measureCaret(text, caretIndex = text.length) {
+  return layout(text || '', caretIndex).caret
+}
+
+/** 把热敏贴图坐标映射到最近的原生 textarea 插入位置。 */
+export function caretIndexAtPoint(text, xPx, yPx) {
+  text = text || ''
+  const probe = (canvas ? ctx : document.createElement('canvas').getContext('2d'))
+  const { lines } = layout(text)
+  probe.font = FONT
+
+  const lineFloat = (yPx - PAD_TOP_PX - DASH_PX - LINE_PX * 0.5) / LINE_PX
+  const lineIndex = Math.max(0, Math.min(lines.length - 1, Math.round(lineFloat)))
+  const line = lines[lineIndex]
+  const wanted = xPx - MARGIN_PX
+  if (wanted <= 0 || !line.text) return line.start
+
+  let bestIndex = line.start
+  let bestDistance = Math.abs(wanted)
+  let offset = line.start
+  let prefix = ''
+  for (const ch of line.text) {
+    prefix += ch
+    offset += ch.length
+    const distance = Math.abs(probe.measureText(prefix).width - wanted)
+    if (distance < bestDistance) {
+      bestDistance = distance
+      bestIndex = offset
+    }
+  }
+  return bestIndex
 }
 
 /** 1-bit 有序抖动 (Bayer 8x8) + 热敏机的浓淡不均 */
@@ -87,9 +154,9 @@ function serrate(ctx) {
  * 把文本渲成热敏纸贴图。
  * @returns {{tex, paperLen, contentLen, lines}} 长度单位 cm
  */
-export function renderThermal(text) {
-  const probe = (canvas ? ctx : document.createElement('canvas').getContext('2d'))
-  const lines = wrap(probe, text || '')
+export function renderThermal(text, caretIndex) {
+  text = text || ''
+  const { lines, caret } = layout(text, caretIndex ?? text.length)
   const contentPx = PAD_TOP_PX + DASH_PX + lines.length * LINE_PX + PAD_BOT_PX
   const { ctx: c, tex: t, canvas: cv } = ensure(contentPx)
 
@@ -100,7 +167,7 @@ export function renderThermal(text) {
   c.textBaseline = 'top'
   let y = PAD_TOP_PX + DASH_PX
   for (const ln of lines) {
-    if (ln) c.fillText(ln, MARGIN_PX, y)
+    if (ln.text) c.fillText(ln.text, MARGIN_PX, y)
     y += LINE_PX
   }
   dither(c, Math.min(cv.height, contentPx + LINE_PX))
@@ -112,6 +179,7 @@ export function renderThermal(text) {
     paperLen: cv.height / PX_PER_CM,
     contentLen: contentPx / PX_PER_CM,
     lines: lines.length,
+    caret,
   }
 }
 

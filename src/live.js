@@ -1,6 +1,6 @@
-import { renderThermal, snapshot } from './lib/thermal'
+import { measureCaret, renderThermal, snapshot } from './lib/thermal'
 import { useStore } from './store'
-import { READ_WINDOW, STEP_MM, STEPS_PER_SEC } from './lib/config'
+import { PAPER_W, PX_PER_CM, READ_WINDOW, STEP_MM, STEPS_PER_SEC } from './lib/config'
 import { startFeed, stopFeed, endFeed, tear, FINISH_DUR } from './lib/audio'
 
 // 每帧变化的可变状态。刻意放在 React 之外, 避免 60fps 重渲染。
@@ -15,6 +15,16 @@ export const live = {
   acc: 0,          // 步进累加器
   pinT: 0,         // 钉上动画总进度
   moveT: 0,        // 其中「飞向板子」那一拍的进度, 刻意落后于绷直
+  curve: null,     // Strip 本帧算好的中心线, 给 DOM 输入光标复用
+  caret: { x: 0, s: 0 }, // 输入光标: 横向位置、距纸张顶部的弧长 (cm)
+  caretRevealAt: Infinity, // 首轮打印完成后再晚一拍显示光标
+  inputFocused: false, // DOM 输入宿主的真实焦点状态，决定纸面光标是否可见
+  scene: {
+    printerPos: [-13, -8.5, 6],
+    slotWorld: [-13, -5, 8.5],
+    boardOrigin: [24, 9, 0], // 钉板顶部中心（已包含滚动位移）
+    boardWidth: 30,
+  },
 }
 
 const smoothstep = (a, b, x) => {
@@ -26,11 +36,21 @@ let feeding = false   // 走纸电机当前是否在响, 只在一进一出的�
 let startupPrint = true           // 页面启动后的第一次打印, 快到结尾要放 finish
 let finishDone = false            // 第一次打印的 finish 只放一次
 
-export function syncText(text) {
-  const r = renderThermal(text)
+function setCaretResult(caret) {
+  live.caret.x = caret.xPx / PX_PER_CM - PAPER_W / 2
+  live.caret.s = caret.yPx / PX_PER_CM
+}
+
+export function syncCaret(text, caretIndex = text.length) {
+  setCaretResult(measureCaret(text, caretIndex))
+}
+
+export function syncText(text, caretIndex = text.length) {
+  const r = renderThermal(text, caretIndex)
   live.tex = r.tex
   live.paperLen = r.paperLen
   live.contentLen = r.contentLen
+  setCaretResult(r.caret)
   if (live.follow) live.target = Math.min(r.paperLen, r.contentLen)
   if (live.fed > live.paperLen) live.fed = live.paperLen
 }
@@ -59,7 +79,13 @@ export function pin() {
 
 function commit() {
   const s = useStore.getState()
-  s.addNote({ id: Date.now(), tex: snapshot(), len: live.contentLen, paperLen: live.paperLen })
+  s.addNote({
+    id: Date.now(),
+    text: s.text,
+    tex: snapshot(),
+    len: live.contentLen,
+    paperLen: live.paperLen,
+  })
   live.straighten = 0
   live.pinT = 0
   live.moveT = 0
@@ -121,7 +147,10 @@ export function advance(dt) {
     live.fed = live.target
     if (phase === 'printing') {
       st.setPhase('idle')
-      if (startupPrint) startupPrint = false   // 第一次打印结束, 之后都正常循环 running
+      if (startupPrint) {
+        startupPrint = false                  // 第一次打印结束, 之后都正常循环 running
+        live.caretRevealAt = performance.now() + 350
+      }
     }
     if (phase === 'ejecting') {
       st.setPhase('pinning')
