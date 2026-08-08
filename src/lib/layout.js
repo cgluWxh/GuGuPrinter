@@ -20,6 +20,20 @@ const hash = (value) => {
   return v - Math.floor(v)
 }
 
+/**
+ * 纸条绕底边旋转，顶端的横向位移会随纸长增长。将位移限制在本列一半的
+ * 间隙内，避免长纸条仅因倾斜就伸进相邻列；短纸条仍保留原来的随机角度。
+ */
+function safeTilt(rawTilt, len, horizontalJitter) {
+  const safetyMargin = 0.08
+  const availableShift = Math.max(
+    0,
+    BOARD_GAP / 2 - Math.abs(horizontalJitter) - safetyMargin,
+  )
+  const maxTilt = Math.asin(Math.min(1, availableShift / Math.max(len, 0.001)))
+  return Math.sign(rawTilt) * Math.min(Math.abs(rawTilt), maxTilt)
+}
+
 export function columnCountForBoardWidth(boardWidth) {
   const innerWidth = Math.max(PAPER_W, boardWidth - BOARD_PAD_X * 2)
   return Math.max(1, Math.floor((innerWidth + BOARD_GAP) / (PAPER_W + BOARD_GAP)))
@@ -54,13 +68,15 @@ export function layoutNotes(notes, boardWidth, minHeight = 0) {
     const column = assignedColumns[i]
     const r = hash(note.id ?? i)
     const top = BOARD_PAD_TOP + offsets[column]
+    const horizontalJitter = (r - 0.5) * 0.18
+    const rawTilt = (r - 0.5) * 0.075
     const anchor = {
       pos: [
-        left + column * (PAPER_W + BOARD_GAP) + (r - 0.5) * 0.18,
+        left + column * (PAPER_W + BOARD_GAP) + horizontalJitter,
         -top - note.len,
         0.48 + r * 0.07,
       ],
-      tilt: (r - 0.5) * 0.075,
+      tilt: safeTilt(rawTilt, note.len, horizontalJitter),
       column,
     }
     offsets[column] += note.len + BOARD_GAP
