@@ -65,12 +65,14 @@ export const useStore = create((set) => ({
     return { text }
   }),
   setPhase: (phase) => set({ phase }),
-  setViewMode: (viewMode) => set({ viewMode }),
+  setViewMode: (viewMode) => set(viewMode === 'print'
+    ? { viewMode, boardScroll: 0 }
+    : { viewMode }),
   setBoardScroll: (boardScroll) => set({ boardScroll }),
   setSceneSize: (sceneSize) => set({ sceneSize }),
-  addNote: (n) => set((s) => {
+  commitNote: (n) => set((s) => {
     const notes = [...s.notes, n]
-    persist(s.text, notes)
-    return { notes }
+    persist('', notes)
+    return { notes, text: '', phase: 'idle' }
   }),
 }))

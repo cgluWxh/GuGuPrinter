@@ -12,38 +12,58 @@ export function boardWidthForScene(sceneWidth) {
   return Math.max(8, sceneWidth * BOARD_VIEW_RATIO - edgePad * 2)
 }
 
-const hash = (i) => {
-  const v = Math.sin(i * 12.9898) * 43758.5453
+const hash = (value) => {
+  const text = String(value)
+  let seed = 0
+  for (let i = 0; i < text.length; i++) seed = (seed * 31 + text.charCodeAt(i)) | 0
+  const v = Math.sin(seed * 12.9898) * 43758.5453
   return v - Math.floor(v)
 }
 
+export function columnCountForBoardWidth(boardWidth) {
+  const innerWidth = Math.max(PAPER_W, boardWidth - BOARD_PAD_X * 2)
+  return Math.max(1, Math.floor((innerWidth + BOARD_GAP) / (PAPER_W + BOARD_GAP)))
+}
+
 /**
- * 响应式顺序瀑布流。纸条依次进入当前最短列；同高时自然优先左列。
+ * 顶部插入式瀑布流。输入按「新到旧」排列，但分列时从旧到新模拟：
+ * 每张新纸选择当时最短的列，再插入该列顶部。这样新增纸只会下推一个列，
+ * 而刷新后由同一份数据重算仍能得到完全相同的位置。
  * 坐标相对钉板的「顶部中心」，Y 向上，因此文档向下是负数。
  */
 export function layoutNotes(notes, boardWidth, minHeight = 0) {
-  const innerWidth = Math.max(PAPER_W, boardWidth - BOARD_PAD_X * 2)
-  const columns = Math.max(1, Math.floor((innerWidth + BOARD_GAP) / (PAPER_W + BOARD_GAP)))
+  const columns = columnCountForBoardWidth(boardWidth)
   const usedWidth = columns * PAPER_W + (columns - 1) * BOARD_GAP
   const left = -usedWidth / 2 + PAPER_W / 2
   const heights = Array(columns).fill(0)
-  const anchors = notes.map((note, i) => {
+  const assignedColumns = Array(notes.length).fill(0)
+
+  // 从最旧一张开始还原每次插入时的最短列选择。
+  for (let i = notes.length - 1; i >= 0; i--) {
     let column = 0
     for (let c = 1; c < columns; c++) {
       if (heights[c] < heights[column] - 0.0001) column = c
     }
-    const r = hash(i)
-    const top = BOARD_PAD_TOP + heights[column]
+    assignedColumns[i] = column
+    heights[column] += notes[i].len + BOARD_GAP
+  }
+
+  // 再从新到旧排每列的纵向位置，所以新纸自然位于该列顶部。
+  const offsets = Array(columns).fill(0)
+  const anchors = notes.map((note, i) => {
+    const column = assignedColumns[i]
+    const r = hash(note.id ?? i)
+    const top = BOARD_PAD_TOP + offsets[column]
     const anchor = {
       pos: [
         left + column * (PAPER_W + BOARD_GAP) + (r - 0.5) * 0.18,
         -top - note.len,
-        0.48 + (i % 7) * 0.012,
+        0.48 + r * 0.07,
       ],
       tilt: (r - 0.5) * 0.075,
       column,
     }
-    heights[column] += note.len + BOARD_GAP
+    offsets[column] += note.len + BOARD_GAP
     return anchor
   })
   const contentHeight = BOARD_PAD_TOP

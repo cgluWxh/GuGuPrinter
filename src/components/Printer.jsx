@@ -39,7 +39,10 @@ export default function Printer() {
       ref={ref}
       position={live.scene.printerPos}
       onClick={(e) => {
-        if (useStore.getState().viewMode !== 'board') return
+        const state = useStore.getState()
+        if (state.viewMode !== 'board'
+          || state.phase === 'ejecting'
+          || state.phase === 'pinning') return
         e.stopPropagation()
         setViewMode('print')
       }}

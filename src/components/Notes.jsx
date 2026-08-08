@@ -62,14 +62,25 @@ function Note({ note, anchor }) {
 
 export default function Notes() {
   const notes = useStore((s) => s.notes)
+  const phase = useStore((s) => s.phase)
   const sceneSize = useStore((s) => s.sceneSize)
   const group = useRef()
   const width = boardWidthForScene(sceneSize.width)
-  const layout = useMemo(() => layoutNotes(notes, width, sceneSize.height - 1.3), [notes, width, sceneSize.height])
+  const visualNotes = useMemo(() => [...notes].reverse(), [notes])
+  const layoutNotesInput = phase === 'pinning'
+    ? [{ id: live.pendingId, len: live.contentLen }, ...visualNotes]
+    : visualNotes
+  const layout = useMemo(
+    () => layoutNotes(layoutNotesInput, width, sceneSize.height - 1.3),
+    [layoutNotesInput, width, sceneSize.height],
+  )
+  const anchorOffset = phase === 'pinning' ? 1 : 0
   useFrame(() => group.current?.position.set(...live.scene.boardOrigin))
   return (
     <group ref={group}>
-      {notes.map((n, i) => <Note key={n.id} note={n} anchor={layout.anchors[i]} />)}
+      {visualNotes.map((n, i) => (
+        <Note key={n.id} note={n} anchor={layout.anchors[i + anchorOffset]} />
+      ))}
     </group>
   )
 }

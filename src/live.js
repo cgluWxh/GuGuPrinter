@@ -19,6 +19,7 @@ export const live = {
   caret: { x: 0, s: 0 }, // 输入光标: 横向位置、距纸张顶部的弧长 (cm)
   caretRevealAt: Infinity, // 首轮打印完成后再晚一拍显示光标
   inputFocused: false, // DOM 输入宿主的真实焦点状态，决定纸面光标是否可见
+  pendingId: null, // 本次撕纸从占位到正式纸条共用同一 id，避免倾角跳变
   scene: {
     printerPos: [-13, -8.5, 6],
     slotWorld: [-13, -5, 8.5],
@@ -72,6 +73,7 @@ export function pin() {
   const s = useStore.getState()
   if (!s.started || s.phase === 'ejecting' || s.phase === 'pinning') return
   if (!s.text.trim()) return          // 空白纸不许钉(点纸条会绕过按钮的 disabled)
+  live.pendingId = Date.now()
   live.follow = true
   live.target = live.contentLen
   s.setPhase('ejecting')
@@ -79,8 +81,8 @@ export function pin() {
 
 function commit() {
   const s = useStore.getState()
-  s.addNote({
-    id: Date.now(),
+  s.commitNote({
+    id: live.pendingId,
     text: s.text,
     tex: snapshot(),
     len: live.contentLen,
@@ -90,8 +92,7 @@ function commit() {
   live.pinT = 0
   live.moveT = 0
   live.follow = true
-  s.setPhase('idle')
-  s.setText('')
+  live.pendingId = null
   // 直接同步到空白状态并让 fed 追平 target: 撕完立刻只留一小截白纸头,
   // 不要在撕纸声后面再跟一段"吐白纸"的步进声。
   syncText('')

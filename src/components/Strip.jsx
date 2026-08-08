@@ -65,8 +65,11 @@ export default function Strip() {
 
     // 钉上过程: 曲率归零的同时挪到板子上的目标位置
     if (st.phase === 'pinning') {
-      const pending = [...st.notes, { len: live.contentLen }]
-      const a = layoutNotes(pending, live.scene.boardWidth).anchors[st.notes.length]
+      const pending = [
+        { id: live.pendingId, len: live.contentLen },
+        ...st.notes.slice().reverse(),
+      ]
+      const a = layoutNotes(pending, live.scene.boardWidth).anchors[0]
       const target = [
         live.scene.boardOrigin[0] + a.pos[0],
         live.scene.boardOrigin[1] + a.pos[1],
