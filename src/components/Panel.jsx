@@ -4,7 +4,7 @@ import { syncCaret, syncText, follow, live } from '../live'
 import { registerInputProxy } from '../lib/inputProxy'
 
 export default function Panel() {
-  const { text, setText, phase, notes, started, viewMode } = useStore()
+  const { text, setText, phase, notes, started, viewMode, muted } = useStore()
   const input = useRef(null)
   // 输入法组字期间不重渲纸条: 拼音/候选还没定下来, 送纸和抖动会跟着乱跳。
   const composing = useRef(false)
@@ -98,7 +98,7 @@ export default function Panel() {
   return (
     <div className="panel" data-debug={debug}>
       <div className="row panel-ui">
-        <span className="dot" data-on={phase === 'printing' || busy} />
+        <span className="dot" data-on={phase === 'printing' || busy} data-muted={muted} />
         <strong>咕咕机</strong>
         <span className="meta">{live.contentLen.toFixed(1)} cm · {notes.length} 张已钉</span>
       </div>

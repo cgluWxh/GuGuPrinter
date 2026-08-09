@@ -1,4 +1,4 @@
-import runningUrl from '../assets/running.mp3'
+import runningUrl from '../assets/running_loop.mp3'
 import finishUrl from '../assets/finish.mp3'
 
 let ac = null

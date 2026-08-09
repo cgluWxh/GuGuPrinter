@@ -12,6 +12,7 @@ export const live = {
   contentLen: 0,   // 有内容的那段长度 cm
   tex: null,
   follow: true,    // 跟随最新一行; 手动滚动后关闭
+  wheelMoving: false, // 滚轮进出纸走连续动画，不模拟步进电机
   acc: 0,          // 步进累加器
   moveT: 0,        // 最后一拍「飞向板子」的进度
   pinStageT: 0,    // 当前钉纸子阶段的进度（秒）
@@ -59,6 +60,7 @@ export function syncText(text, caretIndex = text.length) {
   live.paperLen = r.paperLen
   live.contentLen = r.contentLen
   setCaretResult(r.caret)
+  live.wheelMoving = false
   if (live.follow) live.target = Math.min(r.paperLen, r.contentLen)
   if (live.fed > live.paperLen) live.fed = live.paperLen
 }
@@ -66,12 +68,19 @@ export function syncText(text, caretIndex = text.length) {
 /** 滚轮: 前后拖动纸条, 往回滚就是把纸缩回打印机 */
 export function scroll(dy) {
   live.follow = false
+  live.wheelMoving = true
+  if (feeding) { stopFeed(); feeding = false }
+  const state = useStore.getState()
+  // 滚轮只是手动查看纸面，不属于打印状态，避免触发机身抖动和指示灯闪烁。
+  if (state.phase === 'printing') state.setPhase('idle')
   const min = Math.min(live.contentLen, READ_WINDOW * 0.55)
-  live.target = Math.max(min, Math.min(live.paperLen, live.target + dy * 0.02))
+  // 纹理会为画布和纸尾预留空白，但手动滚轮不能把没有内容的部分拉出来。
+  live.target = Math.max(min, Math.min(live.contentLen, live.target + dy * 0.02))
 }
 
 export function follow() {
   live.follow = true
+  live.wheelMoving = false
   live.target = Math.min(live.paperLen, live.contentLen)
 }
 
@@ -92,6 +101,7 @@ export function pin() {
   if (!s.text.trim()) return          // 空白纸不许钉(点纸条会绕过按钮的 disabled)
   live.pendingId = Date.now()
   live.follow = true
+  live.wheelMoving = false
   live.target = live.contentLen
   s.setPhase('ejecting')
 }
@@ -177,32 +187,41 @@ export function advance(dt) {
 
   const diff = live.target - live.fed
   if (diff > 0.008) {
-    // 前进: 量化成步进电机的离散步, 整段时间电机持续嗡鸣
-    stepping = true
-    live.acc += dt * STEPS_PER_SEC
-    const step = STEP_MM / 10
-    while (live.acc >= 1 && live.fed < live.target) {
-      live.acc -= 1
-      live.fed = Math.min(live.target, live.fed + step)
+    if (live.wheelMoving) {
+      // 滚轮只是查看已有纸面：连续、静音地进出纸。
+      live.fed += diff * Math.min(1, dt * 9)
+    } else {
+      // 真正的打印仍保留步进运动；是否有声由打印请求显式决定。
+      stepping = true
+      live.acc += dt * STEPS_PER_SEC
+      const step = STEP_MM / 10
+      while (live.acc >= 1 && live.fed < live.target) {
+        live.acc -= 1
+        live.fed = Math.min(live.target, live.fed + step)
+      }
     }
-    if (phase === 'idle') st.setPhase('printing')
+    if (phase === 'idle' && !live.wheelMoving) st.setPhase('printing')
 
     // 页面启动后的第一次打印: 剩余时间不够 finish 的长度时掐掉 running 放 finish
     const remainSec = (live.target - live.fed) / (STEPS_PER_SEC * STEP_MM / 10)
-    if (startupPrint && !finishDone && remainSec <= FINISH_DUR) {
+    if (!live.wheelMoving && startupPrint && !finishDone && remainSec <= FINISH_DUR) {
       finishDone = true
       endFeed()
-    } else if ((!startupPrint || !finishDone) && !feeding) {
+    } else if (!live.wheelMoving && (!startupPrint || !finishDone) && !feeding) {
       startFeed()
       feeding = true
+    } else if (live.wheelMoving && feeding) {
+      stopFeed()
+      feeding = false
     }
   } else if (diff < -0.008) {
-    // 回退: 平滑收纸, 不出声
+    // 所有退纸都平滑且静音，包括删除内容造成的回纸。
     if (feeding) { stopFeed(); feeding = false }
     live.fed += diff * Math.min(1, dt * 9)
   } else {
     if (feeding) { stopFeed(); feeding = false }
     live.fed = live.target
+    live.wheelMoving = false
     if (phase === 'printing') {
       st.setPhase('idle')
       if (startupPrint) {

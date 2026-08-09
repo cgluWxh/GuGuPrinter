@@ -99,11 +99,13 @@ export default function Strip() {
     live.curve = c
     updateRibbon(geo, c, live.fed, live.paperLen)
     if (caret.current) {
-      const cursorD = Math.min(live.fed, Math.max(0, live.fed - live.caret.s) + 0.22)
+      const caretExposed = live.fed >= live.caret.s
+      const cursorD = Math.min(live.fed, live.fed - live.caret.s + 0.22)
       const p = sampleCurve(c, cursorD)
       caret.current.position.set(p.x + live.caret.x, p.y - p.tz * 0.035, p.z + p.ty * 0.035)
       caret.current.rotation.x = Math.atan2(p.tz, p.ty)
       caret.current.visible = st.started && st.phase !== 'ejecting' && st.phase !== 'pinning'
+        && caretExposed
         && live.inputFocused
         && performance.now() >= live.caretRevealAt
         && Math.floor(performance.now() / 520) % 2 === 0
@@ -112,7 +114,9 @@ export default function Strip() {
       const p = sampleCurve(c, Math.min(live.fed, TEAR_FROM_SLOT))
       tearGuide.current.position.set(p.x, p.y - p.tz * 0.045, p.z + p.ty * 0.045)
       tearGuide.current.rotation.x = Math.atan2(p.tz, p.ty)
+      const atPaperEnd = Math.abs(live.fed - live.contentLen) < 0.001
       tearGuide.current.visible = st.started && live.fed >= TEAR_FROM_SLOT
+        && atPaperEnd
         && st.phase !== 'ejecting' && st.phase !== 'pinning'
         && now >= tearRevealAt.current
     }

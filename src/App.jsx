@@ -29,6 +29,9 @@ export default function App() {
       ) : (
         <Splash />
       )}
+      <div className="portrait-blocker" role="alert">
+        咕咕机只能在横屏时使用哦！如果你在使用手机，换成电脑试试吧！
+      </div>
     </div>
   )
 }

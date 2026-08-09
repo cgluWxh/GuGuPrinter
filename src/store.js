@@ -5,6 +5,7 @@ import { renderThermal, snapshot } from './lib/thermal'
 const searchParams = new URL(window.location.href).searchParams
 export const HAS_URL_TEXT = searchParams.has('t') && !!searchParams.get('t').trim()
 const STORAGE_KEY = 'gyh-printer:papers:v1'
+const MUTED_STORAGE_KEY = 'gyh-printer:muted'
 const TUTORIAL_PLACEHOLDER = 'Placeholder'
 
 export function newPaperText(date = new Date()) {
@@ -20,6 +21,22 @@ function readSaved() {
     return value && typeof value === 'object' ? value : null
   } catch {
     return null
+  }
+}
+
+function readMuted() {
+  try {
+    return localStorage.getItem(MUTED_STORAGE_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
+
+function persistMuted(muted) {
+  try {
+    localStorage.setItem(MUTED_STORAGE_KEY, String(muted))
+  } catch {
+    // 存储不可用时仅让偏好在本次页面生命周期内生效。
   }
 }
 
@@ -65,9 +82,19 @@ export const useStore = create((set) => ({
   viewMode: 'print',    // print | board
   boardScroll: 0,       // 原生滚动层的 scrollTop(px)
   sceneSize: { width: 40.2, height: 23.4, pixelWidth: innerWidth, pixelHeight: innerHeight },
-  muted: false,
+  muted: readMuted(),
   started: false,       // 开场弹窗点过之后才开始送纸(顺便解锁 audio)
-  start: (muted) => { setMuted(muted); set({ started: true, muted }) },
+  start: (muted) => {
+    setMuted(muted)
+    persistMuted(muted)
+    set({ started: true, muted })
+  },
+  toggleMuted: () => set((s) => {
+    const muted = !s.muted
+    setMuted(muted)
+    persistMuted(muted)
+    return { muted }
+  }),
   setText: (text) => set((s) => {
     persist(text, s.notes)
     return { text }

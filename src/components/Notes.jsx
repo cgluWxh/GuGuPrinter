@@ -51,9 +51,21 @@ async function copyText(text) {
   input.remove()
 }
 
+function forwardWheelToBoard(event) {
+  const scroller = document.querySelector('.board-scroll')
+  if (!scroller) return
+  const unit = event.deltaMode === 1
+    ? 16
+    : event.deltaMode === 2 ? scroller.clientHeight : 1
+  scroller.scrollTop += event.deltaY * unit
+  event.preventDefault()
+  event.stopPropagation()
+}
+
 function TackMenu({ note }) {
   const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [linkCopied, setLinkCopied] = useState(false)
   const root = useRef()
   const removeNote = useStore((s) => s.removeNote)
 
@@ -69,6 +81,16 @@ function TackMenu({ note }) {
   const copyLink = async () => {
     try {
       await copyText(shareURL(note.text))
+      setLinkCopied(true)
+      window.setTimeout(() => setLinkCopied(false), 1200)
+    } catch {
+      setLinkCopied(false)
+    }
+  }
+
+  const copyTextOnly = async () => {
+    try {
+      await copyText(note.text)
       setCopied(true)
       window.setTimeout(() => setCopied(false), 1200)
     } catch {
@@ -83,14 +105,18 @@ function TackMenu({ note }) {
         className="tack-menu-root"
         onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
+        onWheel={forwardWheelToBoard}
       >
         {open && (
           <div className="tack-menu" role="menu" aria-label="纸条操作">
             <button type="button" role="menuitem" onClick={() => removeNote(note.id)}>
               <span aria-hidden="true">🗑️</span>删除
             </button>
+            <button type="button" role="menuitem" onClick={copyTextOnly}>
+              <span aria-hidden="true">📄</span>{copied ? '已复制' : '复制文字'}
+            </button>
             <button type="button" role="menuitem" onClick={copyLink}>
-              <span aria-hidden="true">🔗</span>{copied ? '已复制' : '复制链接'}
+              <span aria-hidden="true">🔗</span>{linkCopied ? '已复制' : '复制链接'}
             </button>
           </div>
         )}

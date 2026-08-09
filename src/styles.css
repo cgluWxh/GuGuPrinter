@@ -11,6 +11,25 @@ html, body, #root {
 .app { position: relative; width: 100%; height: 100%; }
 .app canvas { display: block; }
 
+.portrait-blocker { display: none; }
+
+@media (max-aspect-ratio: 1/1) {
+  .portrait-blocker {
+    position: absolute;
+    z-index: 100;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 36px;
+    background: #e8e3db;
+    color: #3a4a52;
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.8;
+    text-align: center;
+  }
+}
+
 .tack-menu-root {
   position: relative;
   width: 34px;
@@ -173,6 +192,8 @@ html, body, #root {
   background: #d8cdbe; transition: background .2s;
 }
 .dot[data-on="true"] { background: #ffb703; box-shadow: 0 0 8px #ffb70399; }
+.dot[data-muted="true"] { background: #a4a7a6; box-shadow: none; }
+.dot[data-muted="true"][data-on="true"] { box-shadow: 0 0 4px #c0c4c366; }
 
 .panel textarea {
   width: 100%;
@@ -232,6 +253,7 @@ html, body, #root {
 @keyframes fade { from { opacity: 0 } }
 
 .splash .card {
+  position: relative;
   width: 356px;
   padding: 30px 30px 22px;
   border-radius: 26px;
@@ -243,11 +265,9 @@ html, body, #root {
 }
 @keyframes pop { from { transform: scale(.9) translateY(10px); opacity: 0 } }
 
-.splash .art { font-size: 54px; line-height: 1; }
+.splash .art { display: block; width: 180px; height: auto; margin: -18px auto -8px; }
 .splash h1 { margin: 10px 0 8px; font-size: 21px; color: #4b4038; }
 .splash p { margin: 0 0 20px; font-size: 13px; line-height: 1.75; color: #8a7a67; }
-.splash .btns { display: flex; gap: 9px; }
-.splash small { display: block; margin-top: 14px; font-size: 11px; color: #bcac96; }
 
 .splash button {
   flex: 1;
@@ -264,3 +284,15 @@ html, body, #root {
 .splash button:hover { filter: brightness(1.06); }
 .splash button:active { transform: translateY(1px); }
 .splash button.ghost { background: #f1e8d8; color: #7a6a58; }
+.splash .start-button { display: block; width: 100%; }
+.splash .sound-toggle {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 34px;
+  height: 34px;
+  padding: 7px;
+  border-radius: 50%;
+  background: #f1e8d8;
+}
+.splash .sound-toggle img { display: block; width: 100%; height: 100%; }

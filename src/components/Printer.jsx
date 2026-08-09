@@ -10,12 +10,17 @@ const BODY = '#7fd4c1'
 const LID = '#5fc0ad'
 const DARK = '#3a4a52'
 const EDGE = '#2f3d45'
+const LED_ON = '#ffd166'
+const LED_MUTED = '#a4a7a6'
+const LED_MUTED_GLOW = '#c0c4c3'
 
 export default function Printer() {
   const grad = useMemo(() => gradientMap(0.52, 4), [])
   const ref = useRef()
   const led = useRef()
   const printing = useStore((s) => s.phase)
+  const muted = useStore((s) => s.muted)
+  const toggleMuted = useStore((s) => s.toggleMuted)
   const setViewMode = useStore((s) => s.setViewMode)
 
   useFrame((_, dt) => {
@@ -27,9 +32,12 @@ export default function Printer() {
     ref.current.position.y = live.scene.printerPos[1] + Math.sin(t * 61) * amp * 0.7
     ref.current.position.z = live.scene.printerPos[2]
     if (led.current) {
-      led.current.material.emissiveIntensity = on
-        ? 1.6 + Math.sin(t * 12) * 0.9
-        : 0.35
+      const pulse = Math.sin(t * 12)
+      led.current.material.color.set(muted ? LED_MUTED : LED_ON)
+      led.current.material.emissive.set(muted ? LED_MUTED_GLOW : '#ffb703')
+      led.current.material.emissiveIntensity = muted
+        ? (on ? 0.3 + pulse * 0.1 : 0.12)
+        : (on ? 1.6 + pulse * 0.9 : 0.35)
     }
   })
 
@@ -80,11 +88,21 @@ export default function Printer() {
         <meshToonMaterial color="#8e9aa2" gradientMap={grad} />
       </mesh>
 
-      {/* 指示灯 */}
-      <mesh ref={led} position={[-4.2, 1.1, 4.8]}>
-        <sphereGeometry args={[0.32, 16, 16]} />
-        <meshStandardMaterial color="#ffd166" emissive="#ffb703" emissiveIntensity={0.4} />
-      </mesh>
+      {/* 指示灯同时是全局静音按钮；透明外圈稍微扩大点击范围。 */}
+      <group position={[-4.2, 1.1, 4.8]}>
+        <mesh ref={led}>
+          <sphereGeometry args={[0.32, 16, 16]} />
+          <meshStandardMaterial color={LED_ON} emissive="#ffb703" emissiveIntensity={0.4} />
+        </mesh>
+        <mesh
+          onClick={(e) => { e.stopPropagation(); toggleMuted() }}
+          onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = 'pointer' }}
+          onPointerOut={() => { document.body.style.cursor = '' }}
+        >
+          <sphereGeometry args={[0.55, 16, 16]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
+      </group>
 
       {/* 两只眼睛 */}
       {[-1.7, 1.7].map((x) => (

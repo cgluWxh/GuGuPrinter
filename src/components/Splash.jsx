@@ -1,5 +1,9 @@
-import { useStore } from '../store'
+import { useState } from 'react'
+import { HAS_URL_TEXT, useStore } from '../store'
 import { unlock } from '../lib/audio'
+import logo from '../assets/logo-transparent.png'
+import mutedIcon from '../assets/muted.svg'
+import volumeIcon from '../assets/volume.svg'
 
 /**
  * 开场弹窗。存在的唯一技术理由: 浏览器的自动播放策略要求
@@ -8,8 +12,10 @@ import { unlock } from '../lib/audio'
  */
 export default function Splash() {
   const start = useStore((s) => s.start)
+  const storedMuted = useStore((s) => s.muted)
+  const [muted, setMuted] = useState(storedMuted)
 
-  const go = (muted) => {
+  const go = () => {
     unlock()          // 必须在这个同步调用栈里
     start(muted)
   }
@@ -17,14 +23,21 @@ export default function Splash() {
   return (
     <div className="splash">
       <div className="card">
-        <div className="art">🖨️</div>
+        <button
+          className="sound-toggle"
+          type="button"
+          aria-label={muted ? '打开声音' : '静音'}
+          title={muted ? '打开声音' : '静音'}
+          onClick={() => setMuted((value) => !value)}
+        >
+          <img src={muted ? mutedIcon : volumeIcon} alt="" />
+        </button>
+        <img className="art" src={logo} alt="咕咕机" />
         <h1>咕咕机</h1>
-        <p>打字就会一行行印出来。<br />开着声音更像那台机器——电机带动纸张的嗡嗡声。</p>
-        <div className="btns">
-          <button onClick={() => go(false)}>开机（带声音）</button>
-          <button className="ghost" onClick={() => go(true)}>静音开机</button>
-        </div>
-        <small>浏览器要求先有一次点击才允许播放声音</small>
+        {HAS_URL_TEXT && <p>你收到了一张咕咕纸条！打印出来看看吧！</p>}
+        <button className="start-button" onClick={go}>
+          {HAS_URL_TEXT ? '看看' : '开机'}
+        </button>
       </div>
     </div>
   )

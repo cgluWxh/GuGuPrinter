@@ -62,7 +62,7 @@ function SceneController() {
     const boardX = viewMode === 'board'
       ? left + width * PRINTER_VIEW_RATIO + edgePad + boardWidth / 2
       : printPrinterX + PRINTER_SIZE[0] / 2 + 2.2 + boardWidth / 2
-    const boardTop = top - edgePad
+    const boardTop = top - edgePad + 1
     const scrollWorld = boardScroll * height / Math.max(1, pixelHeight)
     const k = 1 - Math.exp(-Math.min(dt, 0.05) * 7.5)
     const scene = live.scene
@@ -126,7 +126,7 @@ export default function Stage() {
       <directionalLight
         position={[-16, 26, 34]}
         intensity={1.5}
-        castShadow
+        // castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-bias={-0.0004}
         shadow-normalBias={0.05}
