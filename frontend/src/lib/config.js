@@ -27,7 +27,7 @@ export const COIL_RMIN = 0.8
 export const SWAY_AMP = 0.3       // 侧向摆动幅度 (cm)
 
 export const DS = 0.20            // 中心线采样步长 (cm)。卷得紧了要更密才不出棱角
-export const STEP_MM = .5        // 步进电机每步送纸量 (mm, 视觉夸张过)
+export const STEP_MM = .4        // 步进电机每步送纸量 (mm, 视觉夸张过)
 export const STEPS_PER_SEC = 26
 
 // 打印机基准位置 / 出纸口相对打印机中心的偏移。实际位置由双模式场景控制器更新。
