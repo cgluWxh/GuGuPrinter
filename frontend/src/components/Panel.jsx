@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useStore } from '../store'
-import { syncCaret, syncText, follow, live } from '../live'
+import { syncCaret, syncText, live } from '../live'
 import { registerInputProxy } from '../lib/inputProxy'
 
 export default function Panel() {
@@ -63,7 +63,6 @@ export default function Panel() {
     imeKeyDown.current = false
     const caret = e.currentTarget.selectionEnd
     setTextFromInput(e.currentTarget.value) // 组字结束, 拿最终结果补一次
-    follow()
     syncText(e.currentTarget.value, caret)
   }
 
@@ -86,7 +85,6 @@ export default function Panel() {
     // 发过 compositionstart/end（Safari 会发），end 之后即使下一键仍是 229 也不能阻塞提交。
     const keyOnlyFallback = imeKeyDown.current && !hasCompositionEvents.current
     if (committedLineBreak || (!nativeComposing && !composing.current && !keyOnlyFallback)) {
-      follow()
       syncText(e.currentTarget.value, caret)
     }
   }

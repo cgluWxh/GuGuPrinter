@@ -55,13 +55,22 @@ export function syncCaret(text, caretIndex = text.length) {
 }
 
 export function syncText(text, caretIndex = text.length) {
+  const previousContentLen = live.contentLen
   const r = renderThermal(text, caretIndex)
   live.tex = r.tex
   live.paperLen = r.paperLen
   live.contentLen = r.contentLen
   setCaretResult(r.caret)
   live.wheelMoving = false
-  if (live.follow) live.target = Math.min(r.paperLen, r.contentLen)
+  if (live.follow) {
+    live.target = Math.min(r.paperLen, r.contentLen)
+  } else {
+    // 手动把纸滚到中间后，编辑导致纸长变化时只走新增/减少的长度。
+    // 这样视窗相对纸尾的位置保持不变，不会突然跳到整张纸的末端。
+    const delta = r.contentLen - previousContentLen
+    const min = Math.min(r.contentLen, READ_WINDOW * 0.55)
+    live.target = Math.max(min, Math.min(r.contentLen, live.target + delta))
+  }
   if (live.fed > live.paperLen) live.fed = live.paperLen
 }
 
