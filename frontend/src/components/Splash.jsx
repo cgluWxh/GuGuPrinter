@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { HAS_URL_TEXT, useStore } from '../store'
+import { useStore } from '../store'
 import { unlock } from '../lib/audio'
 import logo from '../assets/logo-transparent.png'
 import mutedIcon from '../assets/muted.svg'
@@ -15,8 +15,10 @@ export default function Splash() {
   const draft = useStore((s) => s.draft)
   const discardDraft = useStore((s) => s.discardDraft)
   const storedMuted = useStore((s) => s.muted)
+  const sharedTextStatus = useStore((s) => s.sharedTextStatus)
   const [muted, setMuted] = useState(storedMuted)
-  const offerDraft = !HAS_URL_TEXT && !!draft
+  const hasSharedText = sharedTextStatus === 'ready'
+  const offerDraft = !hasSharedText && !!draft
 
   const go = (discard = false) => {
     if (discard) discardDraft()
@@ -38,7 +40,7 @@ export default function Splash() {
         </button>
         <img className="art" src={logo} alt="咕咕机" />
         <h1>咕咕机</h1>
-        {HAS_URL_TEXT && <p>你收到了一张咕咕纸条！打印出来看看吧！</p>}
+        {hasSharedText && <p>你收到了一张咕咕纸条！打印出来看看吧！</p>}
         {offerDraft ? (
           <>
             <p>要继续编辑上次未完成的咕咕纸条吗？</p>
@@ -49,7 +51,7 @@ export default function Splash() {
           </>
         ) : (
           <button className="start-button" onClick={() => go(false)}>
-            {HAS_URL_TEXT ? '看看' : '开机'}
+            {hasSharedText ? '看看' : '开机'}
           </button>
         )}
       </div>

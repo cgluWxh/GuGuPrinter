@@ -11,6 +11,41 @@ html, body, #root {
 .app { position: relative; width: 100%; height: 100%; }
 .app canvas { display: block; }
 
+.text-loader {
+  position: absolute;
+  z-index: 90;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 36px;
+  background: #e8e3db;
+  color: #3a4a52;
+  font-size: 16px;
+  font-weight: 600;
+  text-align: center;
+}
+.text-loader-spinner {
+  width: 42px;
+  height: 42px;
+  border: 5px solid #3a4a5226;
+  border-top-color: #5fc0ad;
+  border-radius: 50%;
+  animation: text-loader-spin .75s linear infinite;
+}
+.text-loader button {
+  padding: 9px 20px;
+  border: 0;
+  border-radius: 10px;
+  background: #7fd4c1;
+  color: #26463f;
+  font: inherit;
+  cursor: pointer;
+}
+@keyframes text-loader-spin { to { transform: rotate(1turn); } }
+
 .portrait-blocker { display: none; }
 
 @media (max-aspect-ratio: 1/1) {

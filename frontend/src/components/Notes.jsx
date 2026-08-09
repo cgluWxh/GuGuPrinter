@@ -28,12 +28,24 @@ function makeGeo(len, paperLen) {
   return g
 }
 
-function shareURL(text) {
+function shareURL(id) {
   const url = new URL(window.location.href)
   url.search = ''
   url.hash = ''
-  url.searchParams.set('t', text)
+  url.searchParams.set('t', id)
   return url.toString()
+}
+
+async function uploadText(text) {
+  const response = await fetch('/api/upload-text', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text }),
+  })
+  if (!response.ok) throw new Error('upload failed')
+  const data = await response.json()
+  if (typeof data.id !== 'string' || !data.id) throw new Error('invalid upload id')
+  return data.id
 }
 
 async function copyText(text) {
@@ -66,6 +78,7 @@ function TackMenu({ note }) {
   const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState(false)
   const [linkCopied, setLinkCopied] = useState(false)
+  const [linkUploading, setLinkUploading] = useState(false)
   const root = useRef()
   const removeNote = useStore((s) => s.removeNote)
 
@@ -79,12 +92,17 @@ function TackMenu({ note }) {
   }, [open])
 
   const copyLink = async () => {
+    if (linkUploading) return
+    setLinkUploading(true)
     try {
-      await copyText(shareURL(note.text))
+      const id = await uploadText(note.text)
+      await copyText(shareURL(id))
       setLinkCopied(true)
       window.setTimeout(() => setLinkCopied(false), 1200)
     } catch {
       setLinkCopied(false)
+    } finally {
+      setLinkUploading(false)
     }
   }
 
@@ -115,8 +133,9 @@ function TackMenu({ note }) {
             <button type="button" role="menuitem" onClick={copyTextOnly}>
               <span aria-hidden="true">📄</span>{copied ? '已复制' : '复制文字'}
             </button>
-            <button type="button" role="menuitem" onClick={copyLink}>
-              <span aria-hidden="true">🔗</span>{linkCopied ? '已复制' : '复制链接'}
+            <button type="button" role="menuitem" onClick={copyLink} disabled={linkUploading}>
+              <span aria-hidden="true">🔗</span>
+              {linkUploading ? '上传中…' : (linkCopied ? '已复制' : '复制链接')}
             </button>
           </div>
         )}

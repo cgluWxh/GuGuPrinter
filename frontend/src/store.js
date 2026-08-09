@@ -3,7 +3,7 @@ import { setMuted } from './lib/audio'
 import { renderThermal, snapshot } from './lib/thermal'
 
 const searchParams = new URL(window.location.href).searchParams
-export const HAS_URL_TEXT = searchParams.has('t') && !!searchParams.get('t').trim()
+export const SHARED_TEXT_ID = searchParams.get('t')?.trim() || ''
 const STORAGE_KEY = 'GuGuPrinter:papers:v1'
 const DRAFT_STORAGE_KEY = 'GuGuPrinter:draft'
 const MUTED_STORAGE_KEY = 'GuGuPrinter:muted'
@@ -96,9 +96,7 @@ export function defaultPaperText(notes = restoredNotes) {
   return notes.length ? newPaperText() : TUTORIAL_PLACEHOLDER
 }
 
-export const INITIAL = HAS_URL_TEXT
-  ? searchParams.get('t')
-  : (restoredDraft || defaultPaperText())
+export const INITIAL = restoredDraft || defaultPaperText()
 
 function persistNotes(notes) {
   try {
@@ -114,10 +112,12 @@ function persistNotes(notes) {
 if (saved && Object.prototype.hasOwnProperty.call(saved, 'draft')) persistNotes(restoredNotes)
 
 // 只放离散状态; 每帧变化的动画量在 live.js 里, 不进 React。
-export const useStore = create((set) => ({
+export const useStore = create((set, get) => ({
   text: INITIAL,
   draft: restoredDraft,
-  preserveDraftOnCommit: HAS_URL_TEXT,
+  preserveDraftOnCommit: false,
+  sharedTextStatus: SHARED_TEXT_ID ? 'pending' : 'none', // pending | loading | ready | error | none
+  sharedTextError: '',
   phase: 'idle',        // idle | printing | ejecting | pinning
   pinStage: null,       // scrolling | shifting | flying
   notes: restoredNotes, // 已钉上的纸条（纹理由持久化文字重新生成）
@@ -130,6 +130,27 @@ export const useStore = create((set) => ({
     setMuted(muted)
     persistMuted(muted)
     set({ started: true, muted })
+  },
+  loadSharedText: async () => {
+    if (!SHARED_TEXT_ID || get().sharedTextStatus === 'loading') return
+    set({ sharedTextStatus: 'loading', sharedTextError: '' })
+    try {
+      const response = await fetch(`/api/fetch-text?id=${encodeURIComponent(SHARED_TEXT_ID)}`)
+      if (!response.ok) throw new Error(response.status === 404 ? '没有找到这张咕咕纸条' : '加载失败')
+      const data = await response.json()
+      if (typeof data.text !== 'string') throw new Error('纸条内容无效')
+      set({
+        text: data.text,
+        preserveDraftOnCommit: true,
+        sharedTextStatus: 'ready',
+        sharedTextError: '',
+      })
+    } catch (error) {
+      set({
+        sharedTextStatus: 'error',
+        sharedTextError: error instanceof Error ? error.message : '加载失败',
+      })
+    }
   },
   toggleMuted: () => set((s) => {
     const muted = !s.muted
