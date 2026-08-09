@@ -5,8 +5,8 @@ let ac = null
 let muted = false
 let buffers = null        // { running, finish } 解码好的 AudioBuffer
 let loading = null        // 正在进行的解码 promise
-let feedVol = .2           // 录音本身很轻(peak~0.013), 需要补增益
-let finishVol = 1.5
+let feedVol = 1.8           // 录音本身很轻(peak~0.013), 需要补增益
+let finishVol = 12
 let feedGain = null       // 非空 = 电机在响
 let feedSrcs = []
 let feedToken = 0         // startFeed 是异步的; 停纸时会 +1, 让等待解码的 startFeed 作废

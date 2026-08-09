@@ -1,0 +1,17 @@
+{
+  "name": "咕咕机",
+  "short_name": "咕咕机",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#eee6da",
+  "theme_color": "#eee6da",
+  "icons": [
+    {
+      "src": "/assets/logo-transparent.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
