@@ -8,7 +8,29 @@ export const SHARED_TEXT_ID = searchParams.get('t')?.trim() || ''
 const STORAGE_KEY = 'GuGuPrinter:papers:v1'
 const DRAFT_STORAGE_KEY = 'GuGuPrinter:draft'
 const MUTED_STORAGE_KEY = 'GuGuPrinter:muted'
-const TUTORIAL_PLACEHOLDER = 'Placeholder'
+const TUTORIAL_PLACEHOLDER = `咕咕机 v1.0
+By cgluWxh
+
+这是一份礼物。
+
+或许是因为我初中的时候挺喜欢玩我的咕咕机？
+那是一台小小的但挺有意思的热敏打印机，但确实挺可爱的。
+于是做了一个网页版的咕咕机，
+或许能在人们之间互相传递信息的时候给一点仪式感和乐趣？
+又或许，可以在人们想要记录内容的时候多些仪式感和乐趣。
+
+我不知道，但
+如果你看到这个，希望你享受这个（？
+
+使用说明：
+直接在纸条上打字。使用鼠标滚轮或触摸板可以滚动纸条。
+滚动到纸的底部会有一根虚线，点击它来撕下并贴到板上。
+点击钉子可以展开纸条菜单，复制链接来把这张纸条分享给人们。
+页面左上角可以进行数据的导入导出操作。
+
+留一张纸条给自己，也留给你想留给的人们吧。
+
+⬇️点击虚线撕下并贴到板上⬇️`
 
 export function newPaperText(date = new Date()) {
   const time = [date.getHours(), date.getMinutes(), date.getSeconds()]
