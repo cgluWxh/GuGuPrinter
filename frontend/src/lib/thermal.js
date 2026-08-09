@@ -128,12 +128,14 @@ function dither(ctx, h) {
   const d = img.data
   for (let y = 0; y < h; y++) {
     // 逐行浓淡: 模拟热敏头受热不均
-    const bias = 0.045 * Math.sin(y * 0.7) + 0.02 * Math.sin(y * 0.13)
+    const bias = 0.032 * Math.sin(y * 0.7) + 0.014 * Math.sin(y * 0.13)
     for (let x = 0; x < CANVAS_W; x++) {
       const i = (y * CANVAS_W + x) * 4
       const lum = (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114) / 255
-      const on = lum < BAYER[(y & 7) * 8 + (x & 7)] - bias
-      d[i] = on ? 43 : 247; d[i + 1] = on ? 43 : 244; d[i + 2] = on ? 51 : 236
+      // 不在浅色纸面上生成规则网点，否则纹理缩小时会形成摩尔纹。
+      // 抖动只负责字形及其抗锯齿边缘，纸面本身保持连续色调。
+      const on = lum < 0.92 && lum < BAYER[(y & 7) * 8 + (x & 7)] - bias
+      d[i] = on ? 22 : 247; d[i + 1] = on ? 22 : 244; d[i + 2] = on ? 27 : 236
     }
   }
   ctx.putImageData(img, 0, 0)
