@@ -4,7 +4,7 @@ import { Html } from '@react-three/drei'
 import * as THREE from 'three'
 import { PAPER_W } from '../lib/config'
 import { gradientMap } from '../lib/toon'
-import { boardWidthForScene, layoutNotes } from '../lib/layout'
+import { boardWidthForScene, columnCountForBoardWidth, layoutNotes } from '../lib/layout'
 import { useStore } from '../store'
 import { live } from '../live'
 
@@ -180,8 +180,11 @@ export default function Notes() {
   const phase = useStore((s) => s.phase)
   const pinStage = useStore((s) => s.pinStage)
   const sceneSize = useStore((s) => s.sceneSize)
+  const ensureLayoutColumns = useStore((s) => s.ensureLayoutColumns)
   const group = useRef()
   const width = boardWidthForScene(sceneSize.width)
+  const columns = columnCountForBoardWidth(width)
+  useEffect(() => ensureLayoutColumns(columns), [columns, ensureLayoutColumns])
   const visualNotes = useMemo(() => [...notes].reverse(), [notes])
   const hasReservedSpace = phase === 'pinning' && pinStage !== 'scrolling'
   const layoutNotesInput = hasReservedSpace

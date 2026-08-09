@@ -39,10 +39,42 @@ export function columnCountForBoardWidth(boardWidth) {
   return Math.max(1, Math.floor((innerWidth + BOARD_GAP) / (PAPER_W + BOARD_GAP)))
 }
 
+function shortestColumn(heights) {
+  let column = 0
+  for (let c = 1; c < heights.length; c++) {
+    if (heights[c] < heights[column] - 0.0001) column = c
+  }
+  return column
+}
+
 /**
- * 顶部插入式瀑布流。输入按「新到旧」排列，但分列时从旧到新模拟：
- * 每张新纸选择当时最短的列，再插入该列顶部。这样新增纸只会下推一个列，
- * 而刷新后由同一份数据重算仍能得到完全相同的位置。
+ * 在列数发生变化时重新分列。输入按「旧到新」排列，保持原来的规则：
+ * 新纸进入当时最短的一列。列号是布局结果，会由调用方持久化。
+ */
+export function assignNoteColumns(notes, columns) {
+  const heights = Array(columns).fill(0)
+  return notes.map((note) => {
+    const column = shortestColumn(heights)
+    heights[column] += note.len + BOARD_GAP
+    return { ...note, column }
+  })
+}
+
+/** 给一张即将钉上的新纸选择当前最短列。 */
+export function nextNoteColumn(notes, columns) {
+  const heights = Array(columns).fill(0)
+  for (const note of notes) {
+    if (Number.isInteger(note.column) && note.column >= 0 && note.column < columns) {
+      heights[note.column] += note.len + BOARD_GAP
+    }
+  }
+  return shortestColumn(heights)
+}
+
+/**
+ * 顶部插入式瀑布流。输入按「新到旧」排列，已经保存的列号保持不变；
+ * 尚未保存列号的纸（正常情况下只有正在飞来的新纸）选择当前最短列。
+ * 因此删除只会让同列纸条补位，不会触发其他列重新分配。
  * 坐标相对钉板的「顶部中心」，Y 向上，因此文档向下是负数。
  */
 export function layoutNotes(notes, boardWidth, minHeight = 0) {
@@ -50,14 +82,14 @@ export function layoutNotes(notes, boardWidth, minHeight = 0) {
   const usedWidth = columns * PAPER_W + (columns - 1) * BOARD_GAP
   const left = -usedWidth / 2 + PAPER_W / 2
   const heights = Array(columns).fill(0)
-  const assignedColumns = Array(notes.length).fill(0)
+  const assignedColumns = Array(notes.length).fill(-1)
 
-  // 从最旧一张开始还原每次插入时的最短列选择。
+  // 从旧到新累计高度；持久化列优先，飞入中的临时纸才动态选择最短列。
   for (let i = notes.length - 1; i >= 0; i--) {
-    let column = 0
-    for (let c = 1; c < columns; c++) {
-      if (heights[c] < heights[column] - 0.0001) column = c
-    }
+    const savedColumn = notes[i].column
+    const column = Number.isInteger(savedColumn) && savedColumn >= 0 && savedColumn < columns
+      ? savedColumn
+      : shortestColumn(heights)
     assignedColumns[i] = column
     heights[column] += notes[i].len + BOARD_GAP
   }

@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { setMuted } from './lib/audio'
 import { renderThermal, snapshot } from './lib/thermal'
+import { assignNoteColumns, nextNoteColumn } from './lib/layout'
 
 const searchParams = new URL(window.location.href).searchParams
 export const SHARED_TEXT_ID = searchParams.get('t')?.trim() || ''
@@ -85,11 +86,15 @@ function restoreNotes(items) {
       tex: snapshot(),
       len: rendered.contentLen,
       paperLen: rendered.paperLen,
+      column: Number.isInteger(item.column) && item.column >= 0 ? item.column : null,
     }]
   })
 }
 
 const restoredNotes = restoreNotes(saved?.notes)
+const restoredLayoutColumns = Number.isInteger(saved?.layoutColumns) && saved.layoutColumns > 0
+  ? saved.layoutColumns
+  : null
 const restoredDraft = readDraft()
 
 export function defaultPaperText(notes = restoredNotes) {
@@ -98,10 +103,11 @@ export function defaultPaperText(notes = restoredNotes) {
 
 export const INITIAL = restoredDraft || defaultPaperText()
 
-function persistNotes(notes) {
+function persistNotes(notes, layoutColumns) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      notes: notes.map(({ id, text }) => ({ id, text })),
+      layoutColumns,
+      notes: notes.map(({ id, text, column }) => ({ id, text, column })),
     }))
   } catch {
     // Safari 私密模式或存储配额不足时保持应用可用。
@@ -109,7 +115,9 @@ function persistNotes(notes) {
 }
 
 // 旧版本的 draft 与 notes 共用一个对象；加载后立即收敛到新的独立键格式。
-if (saved && Object.prototype.hasOwnProperty.call(saved, 'draft')) persistNotes(restoredNotes)
+if (saved && Object.prototype.hasOwnProperty.call(saved, 'draft')) {
+  persistNotes(restoredNotes, restoredLayoutColumns)
+}
 
 // 只放离散状态; 每帧变化的动画量在 live.js 里, 不进 React。
 export const useStore = create((set, get) => ({
@@ -121,6 +129,7 @@ export const useStore = create((set, get) => ({
   phase: 'idle',        // idle | printing | ejecting | pinning
   pinStage: null,       // scrolling | shifting | flying
   notes: restoredNotes, // 已钉上的纸条（纹理由持久化文字重新生成）
+  layoutColumns: restoredLayoutColumns,
   viewMode: 'print',    // print | board
   boardScroll: 0,       // 原生滚动层的 scrollTop(px)
   sceneSize: { width: 40.2, height: 23.4, pixelWidth: innerWidth, pixelHeight: innerHeight },
@@ -172,9 +181,24 @@ export const useStore = create((set, get) => ({
   setViewMode: (viewMode) => set({ viewMode }),
   setBoardScroll: (boardScroll) => set({ boardScroll }),
   setSceneSize: (sceneSize) => set({ sceneSize }),
+  ensureLayoutColumns: (columns) => set((s) => {
+    const columnsChanged = s.layoutColumns !== columns
+    const hasInvalidColumn = s.notes.some((note) => (
+      !Number.isInteger(note.column) || note.column < 0 || note.column >= columns
+    ))
+    if (!columnsChanged && !hasInvalidColumn) return s
+    const notes = assignNoteColumns(s.notes, columns)
+    persistNotes(notes, columns)
+    return { notes, layoutColumns: columns }
+  }),
   commitNote: (n) => set((s) => {
-    const notes = [...s.notes, n]
-    persistNotes(notes)
+    const columns = s.layoutColumns || 1
+    const note = {
+      ...n,
+      column: Number.isInteger(n.column) ? n.column : nextNoteColumn(s.notes, columns),
+    }
+    const notes = [...s.notes, note]
+    persistNotes(notes, columns)
     if (!s.preserveDraftOnCommit) removeDraft()
     return {
       notes,
@@ -187,7 +211,7 @@ export const useStore = create((set, get) => ({
   }),
   removeNote: (id) => set((s) => {
     const notes = s.notes.filter((note) => note.id !== id)
-    persistNotes(notes)
+    persistNotes(notes, s.layoutColumns)
     return { notes }
   }),
 }))
