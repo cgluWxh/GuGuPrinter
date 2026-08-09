@@ -4,9 +4,9 @@ import { renderThermal, snapshot } from './lib/thermal'
 
 const searchParams = new URL(window.location.href).searchParams
 export const HAS_URL_TEXT = searchParams.has('t') && !!searchParams.get('t').trim()
-const STORAGE_KEY = 'gyh-printer:papers:v1'
-const DRAFT_STORAGE_KEY = 'gyh-printer:draft'
-const MUTED_STORAGE_KEY = 'gyh-printer:muted'
+const STORAGE_KEY = 'GuGuPrinter:papers:v1'
+const DRAFT_STORAGE_KEY = 'GuGuPrinter:draft'
+const MUTED_STORAGE_KEY = 'GuGuPrinter:muted'
 const TUTORIAL_PLACEHOLDER = 'Placeholder'
 
 export function newPaperText(date = new Date()) {
