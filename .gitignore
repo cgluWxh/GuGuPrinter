@@ -3,5 +3,6 @@ ai.sh
 node_modules
 .npmcache
 dist
+static
 .vite
 *.sqlite3

@@ -3,11 +3,13 @@ from pathlib import Path
 import secrets
 import sqlite3
 
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, send_from_directory
+from werkzeug.exceptions import NotFound
 
 
-app = Flask(__name__)
+app = Flask(__name__, static_folder=None)
 DB_PATH = Path(__file__).with_name("texts.sqlite3")
+STATIC_DIR = Path(__file__).with_name("static")
 
 
 def connect():
@@ -55,5 +57,20 @@ def fetch_text():
     return jsonify(id=text_id, text=row[0], uploadTime=row[1])
 
 
+@app.get("/")
+def index():
+    return send_from_directory(STATIC_DIR, "index.html")
+
+
+@app.get("/<path:path>")
+def static_files(path):
+    if path.startswith("api/"):
+        return jsonify(error="not found"), 404
+    try:
+        return send_from_directory(STATIC_DIR, path)
+    except NotFound:
+        return send_from_directory(STATIC_DIR, "index.html")
+
+
 if __name__ == "__main__":
-    app.run()
+    app.run(host="0.0.0.0", port=5174, debug=True)
