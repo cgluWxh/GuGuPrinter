@@ -5,6 +5,8 @@ let ac = null
 let muted = false
 let buffers = null        // { running, finish } 解码好的 AudioBuffer
 let loading = null        // 正在进行的解码 promise
+let encoded = null        // 页面打开时预取的原始音频数据
+let preloading = null
 let feedVol = 1.8           // 录音本身很轻(peak~0.013), 需要补增益
 let finishVol = 12
 let feedGain = null       // 非空 = 电机在响
@@ -47,14 +49,31 @@ function ensure() {
   return ac
 }
 
+export async function preloadAudio() {
+  if (encoded) return encoded
+  if (preloading) return preloading
+  preloading = Promise.all([
+    fetch(runningUrl).then(r => {
+      if (!r.ok) throw new Error(`Failed to preload ${runningUrl}`)
+      return r.arrayBuffer()
+    }),
+    fetch(finishUrl).then(r => {
+      if (!r.ok) throw new Error(`Failed to preload ${finishUrl}`)
+      return r.arrayBuffer()
+    }),
+  ]).then(([running, finish]) => (encoded = { running, finish }))
+  try { return await preloading } finally { preloading = null }
+}
+
 async function loadBuffers() {
   if (buffers) return buffers
   if (loading) return loading
   const a = ensure()
-  loading = Promise.all([
-    fetch(runningUrl).then(r => r.arrayBuffer()).then(b => a.decodeAudioData(b)),
-    fetch(finishUrl).then(r => r.arrayBuffer()).then(b => a.decodeAudioData(b)),
-  ]).then(([running, finish]) => (buffers = { running, finish }))
+  loading = preloadAudio()
+    .then(({ running, finish }) =>
+      Promise.all([a.decodeAudioData(running), a.decodeAudioData(finish)]),
+    )
+    .then(([running, finish]) => (buffers = { running, finish }))
   try { return await loading } finally { loading = null }
 }
 

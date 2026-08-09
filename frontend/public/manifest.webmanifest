@@ -8,7 +8,7 @@
   "theme_color": "#eee6da",
   "icons": [
     {
-      "src": "/assets/logo-transparent.png",
+      "src": "/assets/maskable-icon.png",
       "sizes": "1024x1024",
       "type": "image/png",
       "purpose": "any maskable"

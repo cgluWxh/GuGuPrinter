@@ -6,6 +6,7 @@ import { scroll } from './live'
 import { useStore } from './store'
 import { focusInputProxy } from './lib/inputProxy'
 import BoardScroller from './components/BoardScroller'
+import StorageTransfer from './components/StorageTransfer'
 
 export default function App() {
   const started = useStore((s) => s.started)
@@ -30,6 +31,7 @@ export default function App() {
         }
       }}
     >
+      <StorageTransfer />
       <Stage />
       {started ? (
         <>
