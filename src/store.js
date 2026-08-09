@@ -5,6 +5,7 @@ import { renderThermal, snapshot } from './lib/thermal'
 const searchParams = new URL(window.location.href).searchParams
 export const HAS_URL_TEXT = searchParams.has('t') && !!searchParams.get('t').trim()
 const STORAGE_KEY = 'gyh-printer:papers:v1'
+const DRAFT_STORAGE_KEY = 'gyh-printer:draft'
 const MUTED_STORAGE_KEY = 'gyh-printer:muted'
 const TUTORIAL_PLACEHOLDER = 'Placeholder'
 
@@ -42,6 +43,37 @@ function persistMuted(muted) {
 
 const saved = readSaved()
 
+function readDraft() {
+  try {
+    const draft = localStorage.getItem(DRAFT_STORAGE_KEY)
+    if (draft !== null) return draft
+    // 兼容旧版把 draft 放在纸条对象里的数据；迁移后只存纯字符串。
+    if (typeof saved?.draft === 'string') {
+      localStorage.setItem(DRAFT_STORAGE_KEY, saved.draft)
+      return saved.draft
+    }
+  } catch {
+    // 存储不可用时按无草稿处理。
+  }
+  return ''
+}
+
+function persistDraft(draft) {
+  try {
+    localStorage.setItem(DRAFT_STORAGE_KEY, draft)
+  } catch {
+    // Safari 私密模式或存储配额不足时保持应用可用。
+  }
+}
+
+function removeDraft() {
+  try {
+    localStorage.removeItem(DRAFT_STORAGE_KEY)
+  } catch {
+    // 存储不可用时仍清理内存状态。
+  }
+}
+
 function restoreNotes(items) {
   if (!Array.isArray(items)) return []
   return items.flatMap((item, index) => {
@@ -58,14 +90,19 @@ function restoreNotes(items) {
 }
 
 const restoredNotes = restoreNotes(saved?.notes)
+const restoredDraft = readDraft()
+
+export function defaultPaperText(notes = restoredNotes) {
+  return notes.length ? newPaperText() : TUTORIAL_PLACEHOLDER
+}
+
 export const INITIAL = HAS_URL_TEXT
   ? searchParams.get('t')
-  : (restoredNotes.length ? newPaperText() : TUTORIAL_PLACEHOLDER)
+  : (restoredDraft || defaultPaperText())
 
-function persist(draft, notes) {
+function persistNotes(notes) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      draft,
       notes: notes.map(({ id, text }) => ({ id, text })),
     }))
   } catch {
@@ -73,9 +110,14 @@ function persist(draft, notes) {
   }
 }
 
+// 旧版本的 draft 与 notes 共用一个对象；加载后立即收敛到新的独立键格式。
+if (saved && Object.prototype.hasOwnProperty.call(saved, 'draft')) persistNotes(restoredNotes)
+
 // 只放离散状态; 每帧变化的动画量在 live.js 里, 不进 React。
 export const useStore = create((set) => ({
   text: INITIAL,
+  draft: restoredDraft,
+  preserveDraftOnCommit: HAS_URL_TEXT,
   phase: 'idle',        // idle | printing | ejecting | pinning
   pinStage: null,       // scrolling | shifting | flying
   notes: restoredNotes, // 已钉上的纸条（纹理由持久化文字重新生成）
@@ -95,9 +137,14 @@ export const useStore = create((set) => ({
     persistMuted(muted)
     return { muted }
   }),
-  setText: (text) => set((s) => {
-    persist(text, s.notes)
-    return { text }
+  setText: (text) => set({ text }),
+  setTextFromInput: (text) => set(() => {
+    persistDraft(text)
+    return { text, draft: text }
+  }),
+  discardDraft: () => set((s) => {
+    removeDraft()
+    return { draft: '', text: defaultPaperText(s.notes) }
   }),
   setPhase: (phase) => set({ phase }),
   setPinStage: (pinStage) => set({ pinStage }),
@@ -106,12 +153,20 @@ export const useStore = create((set) => ({
   setSceneSize: (sceneSize) => set({ sceneSize }),
   commitNote: (n) => set((s) => {
     const notes = [...s.notes, n]
-    persist('', notes)
-    return { notes, text: '', phase: 'idle', pinStage: null }
+    persistNotes(notes)
+    if (!s.preserveDraftOnCommit) removeDraft()
+    return {
+      notes,
+      text: '',
+      draft: s.preserveDraftOnCommit ? s.draft : '',
+      preserveDraftOnCommit: false,
+      phase: 'idle',
+      pinStage: null,
+    }
   }),
   removeNote: (id) => set((s) => {
     const notes = s.notes.filter((note) => note.id !== id)
-    persist(s.text, notes)
+    persistNotes(notes)
     return { notes }
   }),
 }))

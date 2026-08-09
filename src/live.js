@@ -1,5 +1,5 @@
 import { measureCaret, renderThermal, snapshot } from './lib/thermal'
-import { newPaperText, useStore } from './store'
+import { defaultPaperText, useStore } from './store'
 import { PAPER_W, PX_PER_CM, READ_WINDOW, STEP_MM, STEPS_PER_SEC } from './lib/config'
 import { startFeed, stopFeed, endFeed, tear, FINISH_DUR } from './lib/audio'
 
@@ -88,8 +88,9 @@ export function follow() {
 export function printPaperHead() {
   if (!live.needsPaperHead) return
   live.needsPaperHead = false
-  const text = newPaperText()
-  useStore.getState().setText(text)
+  const state = useStore.getState()
+  const text = state.draft || defaultPaperText(state.notes)
+  state.setText(text)
   live.follow = true
   syncText(text)
 }

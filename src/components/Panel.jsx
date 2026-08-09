@@ -4,7 +4,7 @@ import { syncCaret, syncText, follow, live } from '../live'
 import { registerInputProxy } from '../lib/inputProxy'
 
 export default function Panel() {
-  const { text, setText, phase, notes, started, viewMode, muted } = useStore()
+  const { text, setTextFromInput, phase, notes, started, viewMode, muted } = useStore()
   const input = useRef(null)
   // 输入法组字期间不重渲纸条: 拼音/候选还没定下来, 送纸和抖动会跟着乱跳。
   const composing = useRef(false)
@@ -62,7 +62,7 @@ export default function Panel() {
     composing.current = false
     imeKeyDown.current = false
     const caret = e.currentTarget.selectionEnd
-    setText(e.currentTarget.value)         // 组字结束, 拿最终结果补一次
+    setTextFromInput(e.currentTarget.value) // 组字结束, 拿最终结果补一次
     follow()
     syncText(e.currentTarget.value, caret)
   }
@@ -71,7 +71,7 @@ export default function Panel() {
     // 受控输入必须每次都更新 value, 否则输入法拿不到正确的上下文;
     // 只是组字期间不去动纸条(上面那个 effect 会跳过)。
     const caret = e.currentTarget.selectionEnd
-    setText(e.currentTarget.value)
+    setTextFromInput(e.currentTarget.value)
     const inputType = e.nativeEvent.inputType || ''
     // Safari 选词后按回车时, keydown 仍可能是 229，但 input 已经明确是换行。
     // 这时必须立即提交，并顺手清掉可能滞留的 composition 状态。

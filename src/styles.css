@@ -285,6 +285,7 @@ html, body, #root {
 .splash button:active { transform: translateY(1px); }
 .splash button.ghost { background: #f1e8d8; color: #7a6a58; }
 .splash .start-button { display: block; width: 100%; }
+.splash .draft-actions { display: flex; gap: 9px; }
 .splash .sound-toggle {
   position: absolute;
   top: 16px;
