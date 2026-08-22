@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { setMuted } from './lib/audio'
 import { renderThermal, snapshot } from './lib/thermal'
 import { assignNoteColumns, nextNoteColumn } from './lib/layout'
+import { openPaperKv } from './moengine'
 
 const searchParams = new URL(window.location.href).searchParams
 export const SHARED_TEXT_ID = searchParams.get('t')?.trim() || ''
@@ -166,12 +167,13 @@ export const useStore = create((set, get) => ({
     if (!SHARED_TEXT_ID || get().sharedTextStatus === 'loading') return
     set({ sharedTextStatus: 'loading', sharedTextError: '' })
     try {
-      const response = await fetch(`/api/fetch-text?id=${encodeURIComponent(SHARED_TEXT_ID)}`)
-      if (!response.ok) throw new Error(response.status === 404 ? '没有找到这张咕咕纸条' : '加载失败')
-      const data = await response.json()
-      if (typeof data.text !== 'string') throw new Error('纸条内容无效')
+      const kv = await openPaperKv()
+      const paper = await kv.getItem(SHARED_TEXT_ID)
+      if (!paper || typeof paper.text !== 'string') {
+        throw new Error('没有找到这张咕咕纸条')
+      }
       set({
-        text: data.text,
+        text: paper.text,
         preserveDraftOnCommit: true,
         sharedTextStatus: 'ready',
         sharedTextError: '',

@@ -6,3 +6,5 @@ dist
 static
 .vite
 *.sqlite3
+.env.local
+__pycache__

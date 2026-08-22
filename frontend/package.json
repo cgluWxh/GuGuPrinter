@@ -5,10 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build --outDir ../static --emptyOutDir",
+    "build": "vite build",
+    "build:dev": "vite build --mode development",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@moengine/sdk": "file:../../../MoEngineSDK",
     "@react-three/drei": "9.114.3",
     "@react-three/fiber": "8.17.10",
     "react": "18.3.1",

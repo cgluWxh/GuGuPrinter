@@ -7,6 +7,7 @@ import { gradientMap } from '../lib/toon'
 import { boardWidthForScene, columnCountForBoardWidth, layoutNotes } from '../lib/layout'
 import { useStore } from '../store'
 import { live } from '../live'
+import { newPaperId, openPaperKv } from '../moengine'
 
 /** 钉上的纸条: 烘焙成静态四边形, 带一点鼓起和底边翘角, 不再参与任何模拟 */
 function makeGeo(len, paperLen) {
@@ -37,15 +38,13 @@ function shareURL(id) {
 }
 
 async function uploadText(text) {
-  const response = await fetch('/api/upload-text', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text }),
+  const kv = await openPaperKv()
+  const id = newPaperId()
+  await kv.setItem(id, {
+    text,
+    uploadTime: new Date().toISOString(),
   })
-  if (!response.ok) throw new Error('upload failed')
-  const data = await response.json()
-  if (typeof data.id !== 'string' || !data.id) throw new Error('invalid upload id')
-  return data.id
+  return id
 }
 
 async function copyText(text) {
