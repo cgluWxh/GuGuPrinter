@@ -10,9 +10,9 @@ app = Application(
     AppConfig(
         id="gugu",
         display_name="GuGuPrinter",
-        hosts=("gugu", "gugu.831.moe"),
+        hosts=("gugu",),
         origins=(
-            "http://gugu.app.localhost:4532",
+            "http://gugu.localhost:4532",
             "https://gugu.831.moe",
         ),
         client_config={},
