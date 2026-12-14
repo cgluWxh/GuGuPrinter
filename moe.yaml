@@ -1,0 +1,6 @@
+name: gugu
+access: public
+static: frontend/dist
+spa: true
+kv:
+  app_write: anyone

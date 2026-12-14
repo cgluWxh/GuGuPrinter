@@ -10,7 +10,6 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@moengine/sdk": "file:../../../MoEngineSDK",
     "@react-three/drei": "9.114.3",
     "@react-three/fiber": "8.17.10",
     "react": "18.3.1",

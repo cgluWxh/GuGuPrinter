@@ -168,7 +168,7 @@ export const useStore = create((set, get) => ({
     set({ sharedTextStatus: 'loading', sharedTextError: '' })
     try {
       const kv = await openPaperKv()
-      const paper = await kv.getItem(SHARED_TEXT_ID)
+      const paper = await kv.get(SHARED_TEXT_ID)
       if (!paper || typeof paper.text !== 'string') {
         throw new Error('没有找到这张咕咕纸条')
       }

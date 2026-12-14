@@ -40,7 +40,7 @@ function shareURL(id) {
 async function uploadText(text) {
   const kv = await openPaperKv()
   const id = newPaperId()
-  await kv.setItem(id, {
+  await kv.set(id, {
     text,
     uploadTime: new Date().toISOString(),
   })
